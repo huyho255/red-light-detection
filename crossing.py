@@ -1,0 +1,70 @@
+"""Geometry and track state for a fixed camera and one approach."""
+
+from dataclasses import dataclass
+from math import hypot
+
+Point = tuple[float, float]
+
+
+@dataclass(frozen=True)
+class Sample:
+    frame: int
+    point: Point
+    distance: float
+
+
+class StopLine:
+    def __init__(self, start: Point, end: Point, approach: Point, margin: float):
+        self.start = start
+        self.dx, self.dy = end[0] - start[0], end[1] - start[1]
+        self.length = hypot(self.dx, self.dy)
+        self.margin = margin
+        if self.length == 0:
+            raise ValueError("stop_line needs two distinct points")
+
+        side = self._signed_distance(approach)
+        if abs(side) <= margin:
+            raise ValueError("approach_point must be outside the stop-line margin")
+        self.orientation = 1 if side > 0 else -1
+
+    def _signed_distance(self, point: Point) -> float:
+        x, y = point[0] - self.start[0], point[1] - self.start[1]
+        return (self.dx * y - self.dy * x) / self.length
+
+    def distance(self, point: Point) -> float:
+        return self.orientation * self._signed_distance(point)
+
+    def crossing_fraction(self, before: Sample, after: Sample) -> float | None:
+        fraction = before.distance / (before.distance - after.distance)
+        x = before.point[0] + fraction * (after.point[0] - before.point[0])
+        y = before.point[1] + fraction * (after.point[1] - before.point[1])
+        along = ((x - self.start[0]) * self.dx + (y - self.start[1]) * self.dy)
+        if 0 <= along <= self.length ** 2:
+            return fraction
+        return None
+
+
+class CrossingTracker:
+    def __init__(self, stop_line: StopLine, max_gap: int):
+        self.stop_line = stop_line
+        self.max_gap = max_gap
+        self.approaches: dict[int, Sample] = {}
+
+    def expire(self, frame: int) -> None:
+        self.approaches = {
+            track: sample for track, sample in self.approaches.items()
+            if frame - sample.frame <= self.max_gap
+        }
+
+    def observe(self, track: int, frame: int, point: Point) -> tuple[Sample, float] | None:
+        distance = self.stop_line.distance(point)
+        sample = Sample(frame, point, distance)
+        if distance > self.stop_line.margin:
+            self.approaches[track] = sample
+        elif distance < -self.stop_line.margin:
+            before = self.approaches.pop(track, None)
+            if before is not None:
+                fraction = self.stop_line.crossing_fraction(before, sample)
+                if fraction is not None:
+                    return before, fraction
+        return None

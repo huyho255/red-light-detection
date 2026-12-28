@@ -1,0 +1,7 @@
+{
+  "stop_line": [[0.22, 0.66], [0.79, 0.66]],
+  "approach_point": [0.50, 0.90],
+  "signal_roi": [0.83, 0.08, 0.89, 0.23],
+  "line_margin": 0.005,
+  "max_gap_seconds": 0.35
+}

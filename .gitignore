@@ -1,0 +1,13 @@
+__pycache__/
+.venv/
+*.pt
+*.onnx
+*.engine
+*.mp4
+*.avi
+*.mkv
+*.mov
+*.webm
+/runs/
+/camera.json
+/preview.png

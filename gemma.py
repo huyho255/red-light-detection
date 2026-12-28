@@ -1,0 +1,56 @@
+"""Read the configured signal in two evidence crops using Ollama."""
+
+from base64 import b64encode
+import json
+from urllib.request import Request, urlopen
+
+COLORS = ("red", "yellow", "green", "unknown")
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "before": {"type": "string", "enum": COLORS},
+        "after": {"type": "string", "enum": COLORS},
+    },
+    "required": ["before", "after"],
+    "additionalProperties": False,
+}
+
+
+def read_signal(
+    host: str, model: str, before: bytes, after: bytes, timeout: float
+) -> dict[str, str]:
+    prompt = (
+        "The two images are chronological crops of one traffic signal. "
+        "Read the illuminated vehicle signal in each image independently. "
+        "Use unknown if the active lamp is unclear, the signal is off, "
+        "or several lights or arrow signals make the color ambiguous. "
+        "Return the first image as before and the second as after."
+    )
+    payload = {
+        "model": model,
+        "stream": False,
+        "think": False,
+        "format": SCHEMA,
+        "options": {"temperature": 0, "num_predict": 128},
+        "messages": [{
+            "role": "user",
+            "content": prompt,
+            "images": [b64encode(image).decode("ascii") for image in (before, after)],
+        }],
+    }
+    request = Request(
+        f"{host.rstrip('/')}/api/chat",
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            content = json.load(response)["message"]["content"]
+        signal = json.loads(content)
+        if not isinstance(signal, dict) or set(signal) != {"before", "after"}:
+            raise ValueError("expected before and after")
+        if any(color not in COLORS for color in signal.values()):
+            raise ValueError("unexpected signal color")
+        return signal
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise RuntimeError(f"Ollama signal inference failed: {exc}") from exc
