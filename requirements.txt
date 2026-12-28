@@ -1,2 +1,4 @@
+numpy
+opencv-python
 ultralytics>=8.4,<9
 lap>=0.5.12,<1

@@ -1,4 +1,22 @@
-# Red Light Detection
+# Red Light Detection • T06
+
+## Khung dự án nhóm
+
+Các module dùng chung kiểu dữ liệu trong `src/contracts.py` và cấu hình mẫu
+`configs/config.json`. SV1 phụ trách `src/detection`, SV2 phụ trách
+`src/violation`, SV3 phụ trách `src/reasoning`. SV4 ghép các module trong
+`src/integration/pipeline.py`. Ba module SV1–3 hiện đang chờ triển khai.
+Giải nén từng gói SV1–3 bên ngoài thư mục clone để tránh ghi đè `AGENTS.md` của nhóm.
+
+Với Python 3.11 hoặc 3.12 và Bash, chạy `bash scripts/check.sh` tại thư mục
+gốc để kiểm tra luồng dữ liệu bằng các module giả lập. Sau khi ghép đủ ba
+module và cài `requirements.txt`, chạy `bash scripts/check.sh full`.
+Bộ kiểm tra tích hợp dùng dữ liệu mô phỏng cho bước suy luận YOLO.
+Các thư viện cho Gemma qua Transformers nằm trong `requirements-gemma.txt`.
+
+## Bản thử nghiệm độc lập với Ollama
+
+`detect.py` dùng `camera.example.json` và chạy độc lập với khung T06.
 
 Phát hiện các trường hợp nghi vượt đèn đỏ từ video camera giao thông cố định.
 
