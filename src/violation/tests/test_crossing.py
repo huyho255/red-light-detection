@@ -17,6 +17,12 @@ class CrossingTest(unittest.TestCase):
             self.assertEqual(monitor.observe(frame(index, (0, 0, 0)), [track(40)]), [])
             self.assertEqual(monitor.signal, "unknown")
 
+    def test_expired_track_is_counted_once_per_scene(self):
+        monitor = Monitor(dict(CONFIG, max_gap=1, scene_breaks=[20]))
+        for start, count in [(0, 1), (8, 0), (20, 1)]:
+            monitor.observe(frame(start), [track(70)])
+            self.assertEqual(len(monitor.observe(frame(start + 1), [track(40)])), count)
+
     def test_demo(self):
         self.assertEqual(
             run([80, 70, 60, 40, 30, 20]), [Crossing("demo:7:3", "demo", 3, 120, track(40), "red")]

@@ -11,7 +11,6 @@ class State:
     side: float
     armed: bool
     intersects: bool = False
-    emitted: bool = False
 
 
 class StopLine:
@@ -51,8 +50,7 @@ class StopLine:
         if side > self.margin:
             state.armed, state.intersects = True, False
         elif side < -self.margin:
-            emit = state.armed and state.intersects and not state.emitted
+            emit = state.armed and state.intersects
             state.armed, state.intersects = False, False
-            state.emitted |= emit
             return emit
         return False

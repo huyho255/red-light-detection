@@ -19,6 +19,7 @@ class Monitor:
         self.line = StopLine(cfg)
         self.light = TrafficLight(cfg)
         self.guard = cfg.get("motion_guard", False) and self.line.sign == 1
+        self.emitted: set[int] = set()
         self.samples = {}
         self.video = None
         self.signal = "unknown"
@@ -52,6 +53,7 @@ class Monitor:
         if new_scene:
             self.line.states.clear()
             self.samples.clear()
+            self.emitted.clear()
         if new_scene or frame.index != self.index + 1:
             self.light.reset()
         self.video, self.index, self.time = frame.video_id, frame.index, frame.time_ms
@@ -60,15 +62,17 @@ class Monitor:
         self.samples = {k: v for k, v in self.samples.items() if k in self.line.states}
         events = []
         for key, (track, x, y) in unique.items():
+            if key in self.emitted:
+                continue
             crossed = self.line.update(key, frame.index, x, y)
             state = self.line.states[key]
             old = self.samples.pop(key, None)
             if crossed and self.guard and contraction(old, frame.image, track.bbox):
-                state.emitted = False
                 crossed = False
             if self.guard and state.armed and abs(state.side) < 0.12:
                 self.samples[key] = sample(frame.image, track.bbox)
             if crossed:
+                self.emitted.add(key)
                 events.append(
                     Crossing(
                         f"{self.video}:{key}:{self.index}",
