@@ -1,6 +1,7 @@
 """Finite line with hysteresis. A crossing must occur on the actual polyline."""
 
 from dataclasses import dataclass
+from math import hypot
 from .traffic_light import coords
 
 
@@ -21,6 +22,7 @@ class StopLine:
         if self.x1 <= self.x0:
             raise ValueError("stop_line must run left to right")
         self.slope = (y1 - self.y0) / (self.x1 - self.x0)
+        self.normal_length = hypot(1, self.slope)
         self.margin = cfg.get("margin", 0.01)
         if type(self.margin) not in (int, float) or not 0 <= self.margin < 1:
             raise ValueError("invalid margin")
@@ -37,7 +39,7 @@ class StopLine:
         self.states = {k: v for k, v in self.states.items() if index - v.index - 1 <= self.max_gap}
 
     def update(self, key, index, x, y):
-        side = (y - self.y0 - self.slope * (x - self.x0)) * self.sign
+        side = (y - self.y0 - self.slope * (x - self.x0)) * self.sign / self.normal_length
         state = self.states.get(key)
         if state is None:
             self.states[key] = State(index, x, side, side > self.margin)

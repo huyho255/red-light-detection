@@ -23,6 +23,11 @@ class CrossingTest(unittest.TestCase):
             monitor.observe(frame(start), [track(70)])
             self.assertEqual(len(monitor.observe(frame(start + 1), [track(40)])), count)
 
+    def test_diagonal_margin_uses_perpendicular_distance(self):
+        diagonal = [[0.2, 0.2], [0.8, 0.8]]
+        self.assertEqual(run([52.3, 47.7], stop_line=diagonal), [])
+        self.assertEqual(len(run([55, 45], stop_line=diagonal)), 1)
+
     def test_demo(self):
         self.assertEqual(
             run([80, 70, 60, 40, 30, 20]), [Crossing("demo:7:3", "demo", 3, 120, track(40), "red")]
