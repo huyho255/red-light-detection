@@ -1,0 +1,99 @@
+import json
+
+from src.contracts import Crossing, Decision
+
+from .constants import (
+    CODE_FENCE_PATTERN,
+    CONTEXT_NONE,
+    CONTEXT_VALUES,
+    MAX_REASON_CHARS,
+    RESPONSE_KEYS,
+    SIGNAL_REASONS,
+    SIGNAL_VERDICTS,
+    VERDICT_CANDIDATE,
+    VERDICT_REVIEW,
+)
+
+
+def baseline_decision(crossing: Crossing) -> Decision:
+    verdict = SIGNAL_VERDICTS.get(crossing.signal)
+    if verdict is None:
+        raise ValueError(
+            f"baseline_decision: unsupported signal {crossing.signal!r}"
+        )
+    reason = SIGNAL_REASONS[crossing.signal]
+    return Decision(
+        event_id=crossing.event_id,
+        verdict=verdict,
+        reason=reason,
+        used_model=False,
+    )
+
+
+def parse_context(text: object) -> tuple[str, str]:
+    if not isinstance(text, str):
+        raise ValueError(
+            f"parse_context: expected str, got {type(text).__name__}"
+        )
+    cleaned = text.strip()
+    fence_match = CODE_FENCE_PATTERN.match(cleaned)
+    if fence_match is not None:
+        cleaned = fence_match.group(1).strip()
+    try:
+        # Never eval or execute model output; accept strict JSON data only.
+        payload = json.loads(cleaned)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"parse_context: invalid JSON ({error.msg})") from error
+    return _validate_context_payload(payload)
+
+
+def _validate_context_payload(payload: object) -> tuple[str, str]:
+    if not isinstance(payload, dict):
+        raise ValueError(
+            f"parse_context: expected JSON object, got {type(payload).__name__}"
+        )
+    keys = set(payload.keys())
+    if keys != RESPONSE_KEYS:
+        raise ValueError(
+            f"parse_context: expected keys {sorted(RESPONSE_KEYS)}, "
+            f"got {sorted(keys)}"
+        )
+    context = payload["context"]
+    if not isinstance(context, str) or context not in CONTEXT_VALUES:
+        raise ValueError(
+            f"parse_context: invalid context {context!r}; "
+            f"expected one of {CONTEXT_VALUES}"
+        )
+    reason = payload["reason"]
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValueError(
+            f"parse_context: reason must be a non-empty str, got {reason!r}"
+        )
+    return context, reason.strip()[:MAX_REASON_CHARS]
+
+
+def context_decision(crossing: Crossing, context: str, reason: str) -> Decision:
+    if context not in CONTEXT_VALUES:
+        raise ValueError(
+            f"context_decision: invalid context {context!r}"
+        )
+    verdict = VERDICT_CANDIDATE if context == CONTEXT_NONE else VERDICT_REVIEW
+    summary = f"red signal; Gemma context '{context}': {reason}"
+    return Decision(
+        event_id=crossing.event_id,
+        verdict=verdict,
+        reason=summary,
+        used_model=True,
+    )
+
+
+def fallback_decision(crossing: Crossing, cause: str) -> Decision:
+    summary = (
+        f"red signal; Gemma review unavailable ({cause}); needs human review"
+    )
+    return Decision(
+        event_id=crossing.event_id,
+        verdict=VERDICT_REVIEW,
+        reason=summary,
+        used_model=False,
+    )
