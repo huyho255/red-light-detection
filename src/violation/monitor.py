@@ -12,6 +12,10 @@ class Monitor:
         if not isinstance(config, dict):
             raise TypeError("expected config dictionary")
         cfg = config.get("violation", config)
+        cuts = cfg.get("scene_breaks", [])
+        if not isinstance(cuts, list) or any(type(i) is not int or i < 0 for i in cuts):
+            raise ValueError("invalid scene_breaks")
+        self.scene_breaks = set(cuts)
         self.line = StopLine(cfg)
         self.light = TrafficLight(cfg)
         self.guard = cfg.get("motion_guard", False) and self.line.sign == 1
@@ -42,10 +46,13 @@ class Monitor:
             ):
                 raise ValueError("invalid track geometry, category or score")
             unique[t.track_id] = (t, (l + r) / (2 * w), b / h)
-        if self.video != frame.video_id:
+        new_scene = self.video != frame.video_id or any(
+            self.index < cut <= frame.index for cut in self.scene_breaks
+        )
+        if new_scene:
             self.line.states.clear()
             self.samples.clear()
-        if self.video != frame.video_id or frame.index != self.index + 1:
+        if new_scene or frame.index != self.index + 1:
             self.light.reset()
         self.video, self.index, self.time = frame.video_id, frame.index, frame.time_ms
         self.signal = self.light.read(frame.image)

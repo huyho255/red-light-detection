@@ -10,6 +10,13 @@ def run(positions, **changes):
 
 
 class CrossingTest(unittest.TestCase):
+    def test_scene_break_resets_light_and_tracks(self):
+        for index in (304, 305):
+            monitor = Monitor(dict(CONFIG, scene_breaks=[304], pwm_hold=2))
+            monitor.observe(frame(303), [track(70)])
+            self.assertEqual(monitor.observe(frame(index, (0, 0, 0)), [track(40)]), [])
+            self.assertEqual(monitor.signal, "unknown")
+
     def test_demo(self):
         self.assertEqual(
             run([80, 70, 60, 40, 30, 20]), [Crossing("demo:7:3", "demo", 3, 120, track(40), "red")]
