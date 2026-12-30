@@ -1,0 +1,284 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import cv2
+import numpy as np
+
+from src.detection.dataset_vn import (
+    CLASS_TO_ID,
+    augment_vn_traffic,
+    build_vn_dataset,
+    is_frame_allowed,
+    xyxy_to_yolo,
+)
+from src.detection.train_vn import train_yolo_vn
+
+
+class TrainVNTest(unittest.TestCase):
+    def test_zero_leakage_blocks_kt_and_eval_windows(self):
+        windows = {
+            "VN01": [[0, 185]],
+            "VN04": [[0, 120], [315, 465]],
+        }
+        self.assertFalse(is_frame_allowed("KT01", 0, windows))
+        self.assertFalse(is_frame_allowed("KT02", 25, windows))
+        self.assertFalse(is_frame_allowed("kt01", 10, windows))
+        self.assertFalse(is_frame_allowed("kt02", 10, windows))
+        self.assertFalse(is_frame_allowed("VN02", -1, windows))
+        self.assertFalse(is_frame_allowed("VN01", 0, windows))
+        self.assertFalse(is_frame_allowed("VN01", 185, windows))
+        self.assertFalse(is_frame_allowed("VN04", 350, windows))
+
+        self.assertTrue(is_frame_allowed("VN04", 200, windows))
+        for vid in ("VN02", "VN03", "VN05", "VN06", "VN07"):
+            self.assertTrue(is_frame_allowed(vid, 0, windows))
+            self.assertTrue(is_frame_allowed(vid, 100, windows))
+
+    def test_xyxy_to_yolo_normalization_and_invalid_boxes(self):
+        cx, cy, w, h = xyxy_to_yolo((10, 20, 50, 100), 100, 200)
+        self.assertAlmostEqual(cx, 0.3, places=6)
+        self.assertAlmostEqual(cy, 0.3, places=6)
+        self.assertAlmostEqual(w, 0.4, places=6)
+        self.assertAlmostEqual(h, 0.4, places=6)
+
+        cx2, cy2, w2, h2 = xyxy_to_yolo((-10, -5, 120, 100), 100, 200)
+        self.assertAlmostEqual(cx2, 0.5, places=6)
+        self.assertAlmostEqual(cy2, 0.25, places=6)
+        self.assertAlmostEqual(w2, 1.0, places=6)
+        self.assertAlmostEqual(h2, 0.5, places=6)
+
+        for bad_box in ((50, 20, 50, 100), (60, 20, 50, 100), (110, 10, 130, 50)):
+            with self.assertRaises(ValueError):
+                xyxy_to_yolo(bad_box, 100, 200)
+        with self.assertRaises(ValueError):
+            xyxy_to_yolo((10, 10, 20, 20), 0, 200)
+        with self.assertRaises(ValueError):
+            xyxy_to_yolo((10, 10, 20, 20), 100, -5)
+
+    def test_augment_vn_traffic_preserves_input_and_dims(self):
+        img = np.full((120, 160, 3), 128, dtype=np.uint8)
+        original = img.copy()
+        dets = [
+            ("motorcycle", (30.0, 20.0, 90.0, 100.0)),
+            ("car", (100.0, 30.0, 150.0, 90.0)),
+        ]
+        aug_img, aug_dets = augment_vn_traffic(
+            img, dets, rng=np.random.default_rng(7)
+        )
+
+        self.assertTrue(np.array_equal(img, original))
+        self.assertIsNot(aug_img, img)
+        self.assertEqual(aug_img.shape, img.shape)
+        self.assertEqual(aug_img.dtype, np.uint8)
+        self.assertEqual(aug_dets, dets)
+        self.assertIsNot(aug_dets, dets)
+        self.assertFalse(np.array_equal(aug_img, img))
+
+    def test_build_vn_dataset_with_mock_teacher_and_video(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            video_dir = root / "videos"
+            out_dir = root / "out_dataset"
+            video_dir.mkdir(parents=True, exist_ok=True)
+
+            fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+            for vid in ("VN02", "KT01"):
+                writer = cv2.VideoWriter(
+                    str(video_dir / f"{vid}.mp4"), fourcc, 10.0, (160, 120)
+                )
+                self.assertTrue(writer.isOpened())
+                for idx in range(6):
+                    frame = np.full((120, 160, 3), 40 + idx * 20, dtype=np.uint8)
+                    writer.write(frame)
+                writer.release()
+
+            windows_path = root / "windows.json"
+            windows_path.write_text(
+                json.dumps({"VN02": [[0, 1]], "VN01": [[0, 5]]}),
+                encoding="utf-8",
+            )
+
+            boxes = Mock()
+            boxes.xyxy = [
+                [10.0, 10.0, 60.0, 80.0],
+                [70.0, 20.0, 120.0, 90.0],
+                [0.0, 0.0, 20.0, 20.0],
+                [30.0, 30.0, 50.0, 50.0],
+            ]
+            boxes.cls = [2, 1, 0, 1]
+            boxes.conf = [0.90, 0.85, 0.95, 0.10]
+
+            teacher = Mock()
+            teacher.names = {0: "person", 1: "car", 2: "motorcycle"}
+            teacher.predict.return_value = [Mock(names=None, boxes=boxes)]
+
+            with patch(
+                "src.detection.dataset_vn.load_teacher", return_value=teacher
+            ) as mock_load:
+                stats = build_vn_dataset(
+                    video_dir=video_dir,
+                    out_dir=out_dir,
+                    teacher_weights="teacher.pt",
+                    windows_path=windows_path,
+                    max_frames_per_video=4,
+                    conf_thresh=0.28,
+                )
+
+            mock_load.assert_called_once_with("teacher.pt")
+            self.assertEqual(stats["total_images"], 8)
+            self.assertGreaterEqual(stats["train_images"], 1)
+            self.assertGreaterEqual(stats["val_images"], 1)
+            self.assertEqual(
+                stats["train_images"] + stats["val_images"], stats["total_images"]
+            )
+
+            yaml_text = Path(stats["yaml_path"]).read_text(encoding="utf-8")
+            self.assertIn("train: images/train", yaml_text)
+            self.assertIn("val: images/val", yaml_text)
+            self.assertIn("0: car", yaml_text)
+            self.assertIn("1: motorcycle", yaml_text)
+            self.assertIn("2: bus", yaml_text)
+            self.assertIn("3: truck", yaml_text)
+            self.assertIn(out_dir.resolve().as_posix(), yaml_text)
+
+            manifest = json.loads(
+                Path(stats["manifest_path"]).read_text(encoding="utf-8")
+            )
+            records = manifest["records"]
+            self.assertEqual(len(records), 8)
+            self.assertTrue(all(r["video_id"] == "VN02" for r in records))
+            self.assertTrue(all(r["frame_idx"] >= 2 for r in records))
+
+            label_files = list((out_dir / "labels").rglob("*.txt"))
+            self.assertEqual(len(label_files), 8)
+            sample_lines = label_files[0].read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(sample_lines), 2)
+            class_ids = {int(line.split()[0]) for line in sample_lines}
+            self.assertEqual(
+                class_ids, {CLASS_TO_ID["motorcycle"], CLASS_TO_ID["car"]}
+            )
+
+    def test_train_yolo_vn_calls_ultralytics_with_freeze_and_saves_weights(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data_yaml = root / "vn_traffic.yaml"
+            data_yaml.write_text("path: .\ntrain: images/train\nval: images/val\n", encoding="utf-8")
+            out_weights = root / "weights" / "yolo26n_vn.pt"
+
+            def fake_train(**kwargs):
+                save_dir = Path(kwargs["project"]) / kwargs["name"]
+                weights_dir = save_dir / "weights"
+                weights_dir.mkdir(parents=True, exist_ok=True)
+                (weights_dir / "best.pt").write_bytes(b"mock-yolo-weights")
+                return Mock(
+                    save_dir=str(save_dir),
+                    results_dict={"metrics/mAP50(B)": 0.85},
+                )
+
+            mock_model = Mock()
+            mock_model.train.side_effect = fake_train
+
+            with patch(
+                "src.detection.train_vn.create_yolo", return_value=mock_model
+            ) as mock_create:
+                result = train_yolo_vn(
+                    data_yaml=data_yaml,
+                    base_weights="yolo26n.pt",
+                    out_weights_path=out_weights,
+                    epochs=2,
+                    imgsz=512,
+                    batch=4,
+                    device="cpu",
+                    freeze=10,
+                )
+
+            mock_create.assert_called_once_with("yolo26n.pt")
+            mock_model.train.assert_called_once()
+            train_kwargs = mock_model.train.call_args.kwargs
+            self.assertEqual(train_kwargs["epochs"], 2)
+            self.assertEqual(train_kwargs["imgsz"], 512)
+            self.assertEqual(train_kwargs["freeze"], 10)
+            self.assertEqual(train_kwargs["lr0"], 0.0004)
+            self.assertEqual(train_kwargs["workers"], 0)
+            self.assertEqual(train_kwargs["device"], "cpu")
+
+            self.assertTrue(out_weights.is_file())
+            self.assertEqual(out_weights.read_bytes(), b"mock-yolo-weights")
+            self.assertEqual(result["metrics"]["metrics/mAP50(B)"], 0.85)
+
+            metrics_file = out_weights.parent / "training_metrics.json"
+            self.assertTrue(metrics_file.is_file())
+
+            with self.assertRaises(ValueError):
+                train_yolo_vn(data_yaml, "yolo26n.pt", out_weights, epochs=0)
+            with self.assertRaises(ValueError):
+                train_yolo_vn(data_yaml, "yolo26n.pt", out_weights, imgsz=500)
+
+    def test_build_vn_dataset_preserves_coco_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            video_dir = root / "videos"
+            out_dir = root / "out_coco"
+            video_dir.mkdir(parents=True, exist_ok=True)
+
+            fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+            writer = cv2.VideoWriter(
+                str(video_dir / "VN02.mp4"), fourcc, 10.0, (160, 120)
+            )
+            self.assertTrue(writer.isOpened())
+            for _ in range(2):
+                writer.write(np.full((120, 160, 3), 80, dtype=np.uint8))
+            writer.release()
+
+            windows_path = root / "windows.json"
+            windows_path.write_text("{}", encoding="utf-8")
+
+            boxes = Mock()
+            boxes.xyxy = [[10.0, 10.0, 60.0, 80.0], [70.0, 20.0, 120.0, 90.0]]
+            boxes.cls = [3, 2]
+            boxes.conf = [0.90, 0.85]
+
+            teacher = Mock()
+            teacher.names = {
+                0: "person",
+                1: "bicycle",
+                2: "car",
+                3: "motorcycle",
+                4: "airplane",
+                5: "bus",
+                6: "train",
+                7: "truck",
+            }
+            teacher.predict.return_value = [Mock(names=None, boxes=boxes)]
+
+            with patch("src.detection.dataset_vn.load_teacher", return_value=teacher):
+                stats = build_vn_dataset(
+                    video_dir=video_dir,
+                    out_dir=out_dir,
+                    teacher_weights="yolo26s.pt",
+                    windows_path=windows_path,
+                    max_frames_per_video=2,
+                    preserve_coco_ids=True,
+                )
+
+            yaml_text = Path(stats["yaml_path"]).read_text(encoding="utf-8")
+            self.assertIn("0: person", yaml_text)
+            self.assertIn("2: car", yaml_text)
+            self.assertIn("3: motorcycle", yaml_text)
+            self.assertIn("5: bus", yaml_text)
+            self.assertIn("7: truck", yaml_text)
+
+            label_files = list((out_dir / "labels").rglob("*.txt"))
+            self.assertEqual(len(label_files), stats["total_images"])
+            class_ids = {
+                int(line.split()[0])
+                for line in label_files[0].read_text(encoding="utf-8").splitlines()
+            }
+            self.assertEqual(class_ids, {2, 3})
+
+
+if __name__ == "__main__":
+    unittest.main()
