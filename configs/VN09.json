@@ -1,0 +1,37 @@
+{
+  "weights": "models/yolo26s.pt",
+  "tracker": "bytetrack.yaml",
+  "conf": 0.18,
+  "imgsz": 704,
+  "device": "cpu",
+  "threads": 4,
+  "light_roi": [
+    0.9640625,
+    0.019791666666666666,
+    0.99140625,
+    0.13229166666666667
+  ],
+  "stop_line": [
+    [
+      0.1171875,
+      0.5973958333333333
+    ],
+    [
+      0.779296875,
+      0.6020833333333333
+    ]
+  ],
+  "direction": "up",
+  "margin": 0.007,
+  "min_s": 55,
+  "min_v": 76,
+  "min_ratio": 0.012,
+  "use_gemma": false,
+  "model_id": "google/gemma-4-E2B-it",
+  "max_new_tokens": 128,
+  "timeout": 90,
+  "scene_breaks": [],
+  "vertical_lamps": true,
+  "pwm_hold": 2,
+  "max_gap": 8
+}

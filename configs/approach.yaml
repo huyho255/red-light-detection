@@ -1,0 +1,8 @@
+# Vùng sát vạch, chấp nhận hộp yếu khi có vết liên tục.
+tracker_type: bytetrack
+track_high_thresh: 0.16
+track_low_thresh: 0.06
+new_track_thresh: 0.18
+track_buffer: 10
+match_thresh: 0.88
+fuse_score: false

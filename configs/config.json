@@ -4,12 +4,34 @@
   "weights": "yolov8n.pt",
   "tracker": "bytetrack.yaml",
   "confidence": 0.35,
-  "light_roi": [0.8, 0.02, 0.95, 0.3],
-  "stop_line": [[0.1, 0.5], [0.9, 0.5]],
+  "light_roi": [
+    0.8,
+    0.02,
+    0.95,
+    0.3
+  ],
+  "stop_line": [
+    [
+      0.1,
+      0.5
+    ],
+    [
+      0.9,
+      0.5
+    ]
+  ],
   "direction": "up",
   "margin": 0.01,
   "use_gemma": false,
   "model_id": "google/gemma-4-E2B-it",
   "evidence_dir": "outputs/evidence",
-  "match_tolerance_ms": 500
+  "match_tolerance_ms": 500,
+  "imgsz": 640,
+  "device": "cpu",
+  "threads": 4,
+  "min_s": 85,
+  "min_v": 130,
+  "min_ratio": 0.025,
+  "max_new_tokens": 128,
+  "timeout": 90
 }
