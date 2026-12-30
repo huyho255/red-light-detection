@@ -76,3 +76,7 @@ Mỗi dòng trong `events.jsonl` có ID xe, loại xe, thời điểm cắt vạ
 Đèn quá nhỏ, xe bị che, ID bị đổi và xe đi sát mép vạch có thể ảnh hưởng tới kết quả. Xem lại ảnh và video gốc khi đánh giá sự kiện được đánh dấu.
 
 [Tài liệu YOLO Tracking](https://docs.ultralytics.com/modes/track) · [Gemma 4 trên Ollama](https://ollama.com/library/gemma4) · [Ollama Vision](https://docs.ollama.com/capabilities/vision)
+
+## Công cụ AI hỗ trợ dự án
+
+Nhóm ghi nhận sự hỗ trợ của **OpenAI Codex** và **Anthropic Claude**.
