@@ -1,0 +1,80 @@
+import unittest
+import cv2
+import numpy as np
+from src.violation.traffic_light import TrafficLight
+from .fixtures import CONFIG, frame, GREEN, RED
+
+
+class ColorTest(unittest.TestCase):
+    def test_four_colors(self):
+        for color, expected in [
+            (RED, "red"),
+            (GREEN, "green"),
+            ((0, 255, 255), "yellow"),
+            ((0, 0, 24), "unknown"),
+            ((255, 255, 255), "unknown"),
+        ]:
+            self.assertEqual(TrafficLight(CONFIG).read(frame(color=color).image), expected)
+
+    def test_wrap(self):
+        a = cv2.cvtColor(np.full((100, 100, 3), (179, 250, 240), np.uint8), cv2.COLOR_HSV2BGR)
+        self.assertEqual(TrafficLight(CONFIG).read(a), "red")
+
+    def test_mixed(self):
+        a = frame().image
+        a[:15] = GREEN
+        self.assertEqual(TrafficLight(CONFIG).read(a), "unknown")
+
+    def test_weak(self):
+        a = frame(color=(0, 0, 0)).image
+        a[8, 84] = RED
+        self.assertEqual(TrafficLight(CONFIG).read(a), "unknown")
+
+    def test_roi(self):
+        for roi in [[0.1, 0.1, 0.1, 0.8], [0, -1, 1, 1], [0, 0, 1, 2], [], [0.5, 0.5, 0.6, 0.1]]:
+            with self.assertRaises(ValueError):
+                TrafficLight(dict(CONFIG, light_roi=roi))
+        self.assertEqual(
+            TrafficLight(dict(CONFIG, light_roi=[0, 0, 0.001, 0.001])).read(frame().image), "unknown"
+        )
+
+    def test_bad_image(self):
+        for a in (None, np.zeros((2, 2)), np.zeros((2, 2, 3))):
+            with self.assertRaises(ValueError):
+                TrafficLight(CONFIG).read(a)
+
+    def test_vertical(self):
+        a = frame(color=(0, 0, 0)).image
+        a[22:29, 80:93] = RED
+        self.assertEqual(TrafficLight(dict(CONFIG, vertical_lamps=True)).read(a), "unknown")
+
+    def test_pwm_flicker_hold(self):
+        tl = TrafficLight(dict(CONFIG, pwm_hold=2))
+        dark = frame(color=(0, 0, 0)).image
+        self.assertEqual(tl.read(frame(color=RED).image), "red")
+        self.assertEqual(tl.read(dark), "red")
+        self.assertEqual(tl.read(dark), "red")
+        self.assertEqual(tl.read(dark), "unknown")
+        # Pha vàng khi tắt không được giữ sang khung tối chuyển pha.
+        self.assertEqual(tl.read(frame(color=(0, 255, 255)).image), "yellow")
+        self.assertEqual(tl.read(dark), "unknown")
+
+    def test_mixed_cancels_hold(self):
+        light = TrafficLight(dict(CONFIG, pwm_hold=2))
+        self.assertEqual(light.read(frame().image), "red")
+        mixed = frame().image
+        mixed[:15] = GREEN
+        self.assertEqual(light.read(mixed), "unknown")
+        self.assertEqual(light.source, "mixed")
+        self.assertEqual(light.read(frame(color=(0, 0, 0)).image), "unknown")
+        self.assertEqual(light.source, "unknown")
+
+    def test_gap_cancels_hold(self):
+        from src.violation.monitor import Monitor
+
+        monitor = Monitor(dict(CONFIG, pwm_hold=2))
+        monitor.observe(frame(0), [])
+        monitor.observe(frame(1, color=(0, 0, 0)), [])
+        self.assertEqual(monitor.light.source, "held")
+        monitor.observe(frame(3, color=(0, 0, 0)), [])
+        self.assertEqual(monitor.signal, "unknown")

@@ -1,0 +1,116 @@
+import unittest
+from src.violation import Monitor
+from src.contracts import Crossing
+from .fixtures import CONFIG, frame, track, GREEN
+
+
+def run(positions, **changes):
+    m = Monitor(dict(CONFIG, **changes))
+    return [e for i, b in enumerate(positions) for e in m.observe(frame(i), [track(b)])]
+
+
+class CrossingTest(unittest.TestCase):
+    def test_demo(self):
+        self.assertEqual(
+            run([80, 70, 60, 40, 30, 20]), [Crossing("demo:7:3", "demo", 3, 120, track(40), "red")]
+        )
+
+    def test_light_at_confirmation(self):
+        m = Monitor(CONFIG)
+        m.observe(frame(), [track(70)])
+        f = frame(1, GREEN)
+        image = f.image.copy()
+        self.assertEqual(
+            m.observe(f, [track(40)]), [Crossing("demo:7:1", "demo", 1, 40, track(40), "green")]
+        )
+        self.assertTrue((image == f.image).all())
+        self.assertFalse(m.observe(frame(2), [track(30)]))
+
+    def test_no_cross(self):
+        for seq in [[70, 70], [80, 50, 70], [60, 51, 49, 50, 51], [30, 60], [40, 30, 20]]:
+            self.assertEqual(run(seq), [])
+
+    def test_down(self):
+        self.assertEqual(len(run([35, 66], direction="down")), 1)
+        self.assertFalse(run([65, 33], direction="down"))
+
+    def test_hysteresis(self):
+        self.assertEqual(run([70, 51, 49, 50, 49, 45])[0].index, 5)
+        self.assertEqual(len(run([70, 30, 70, 30])), 1)
+
+    def test_sloped(self):
+        self.assertEqual(len(run([75, 55], stop_line=[[0.2, 0.5], [0.8, 0.8]])), 1)
+
+    def test_outside(self):
+        m = Monitor(CONFIG)
+        m.observe(frame(), [track(55, x=90)])
+        self.assertFalse(m.observe(frame(1), [track(20, x=80)]))
+
+    def test_segment_not_endpoint(self):
+        m = Monitor(CONFIG)
+        m.observe(frame(), [track(60, x=40)])
+        self.assertTrue(m.observe(frame(1), [track(40, x=90)]))
+
+    def test_two(self):
+        m = Monitor(CONFIG)
+        self.assertEqual(m.observe(frame(), []), [])
+        m.observe(frame(1), [track(70), track(60, 9)])
+        self.assertEqual(
+            [e.event_id for e in m.observe(frame(2), [track(40), track(45, 9)])],
+            ["demo:7:2", "demo:9:2"],
+        )
+
+    def test_gap(self):
+        for i in (6, 7):
+            m = Monitor(CONFIG)
+            m.observe(frame(), [track(70)])
+            self.assertEqual(bool(m.observe(frame(i), [track(30)])), i == 6)
+        m_long = Monitor(dict(CONFIG, max_gap=8))
+        m_long.observe(frame(), [track(70)])
+        self.assertTrue(m_long.observe(frame(8), [track(30)]))
+
+    def test_video(self):
+        m = Monitor(CONFIG)
+        m.observe(frame(2), [track(65)])
+        self.assertFalse(m.observe(frame(video="other"), [track(40)]))
+
+    def test_reversed(self):
+        m = Monitor(CONFIG)
+        m.observe(frame(2), [])
+        with self.assertRaises(ValueError):
+            m.observe(frame(1), [])
+
+    def test_invalid_tracks(self):
+        m = Monitor(CONFIG)
+        for tracks in [[track(70), track(30)], [track(101)], [track(5)], [track(50, x=1)]]:
+            with self.assertRaises(ValueError):
+                m.observe(frame(), tracks)
+        self.assertFalse(m.observe(frame(), [track(30)]))
+
+    def test_line(self):
+        for line in [[[0, 0], [0, 0]], [[0.5, 0.4], [0.5, 0.8]], [[0.7, 0], [0.3, 0.6]]]:
+            with self.assertRaises(ValueError):
+                Monitor(dict(CONFIG, stop_line=line))
+
+    def test_shrinking_box_on_stopped_vehicle(self):
+        import numpy as np
+        from src.contracts import Frame, Track
+
+        image = np.random.default_rng(77).integers(0, 255, (200, 200, 3), dtype=np.uint8)
+        m = Monitor(dict(CONFIG, motion_guard=True))
+        m.observe(Frame("s", 0, 0, image), [Track(1, "car", (50, 32, 150, 114), 0.8)])
+        self.assertEqual(
+            m.observe(Frame("s", 1, 40, image), [Track(1, "car", (50, 32, 150, 91), 0.8)]), []
+        )
+
+    def test_moving_vehicle_with_shrinking_box(self):
+        import numpy as np
+        from src.contracts import Frame, Track
+
+        image = np.random.default_rng(78).integers(0, 255, (200, 200, 3), dtype=np.uint8)
+        m = Monitor(dict(CONFIG, motion_guard=True))
+        m.observe(Frame("s", 0, 0, image), [Track(1, "car", (50, 32, 150, 110), 0.8)])
+        nxt = np.roll(image, -8, axis=0)
+        self.assertEqual(
+            len(m.observe(Frame("s", 1, 40, nxt), [Track(1, "car", (50, 24, 150, 94), 0.8)])), 1
+        )
