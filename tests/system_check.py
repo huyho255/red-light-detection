@@ -18,6 +18,25 @@ def build_frame(index: int, color: tuple[int, int, int]) -> Frame:
 
 
 class SystemCheck(unittest.TestCase):
+    def test_two_vehicles_cross_on_different_signals(self) -> None:
+        modules = load_modules(json.loads(CONFIG.read_text(encoding="utf-8")))
+
+        def infer(frame: Frame) -> list[Track]:
+            bottom = POSITIONS[max(0, frame.index - 2)]
+            second = Track(8, "truck", (65, bottom - 15, 75, bottom), 0.9)
+            return [*synthetic_inference(frame), second]
+
+        modules.detector.infer = infer
+        frames = [
+            build_frame(i, (0, 0, 255) if i < 4 else (0, 255, 0))
+            for i in range(len(POSITIONS))
+        ]
+        decisions = analyze_frames(frames, modules)
+        self.assertEqual(
+            [(item.event_id, item.verdict) for item in decisions],
+            [("demo:7:3", "candidate"), ("demo:8:5", "clear")],
+        )
+
     def test_three_modules(self) -> None:
         for color, verdict in [((0, 0, 255), "candidate"), ((0, 255, 0), "clear")]:
             with self.subTest(verdict=verdict):
