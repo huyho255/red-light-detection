@@ -1,30 +1,37 @@
 # Red Light Detection • T06
 
-## Khung dự án nhóm
+Phát hiện các trường hợp nghi vượt đèn đỏ từ video camera giao thông cố định.
+Để chạy thử với video, dùng `detect.py` theo hướng dẫn bên dưới.
 
-Các module dùng chung kiểu dữ liệu trong `src/contracts.py` và cấu hình mẫu
-`configs/config.json`. SV1 phụ trách `src/detection`, SV2 phụ trách
-`src/violation`, SV3 phụ trách `src/reasoning`. SV4 ghép các module trong
-`src/integration/pipeline.py`. Ba module SV1–3 hiện đang chờ triển khai.
-Giải nén từng gói SV1–3 bên ngoài thư mục clone để tránh ghi đè `AGENTS.md` của nhóm.
+## Cấu trúc dự án
 
-Với Python 3.11 hoặc 3.12 và Bash, chạy `bash scripts/check.sh` tại thư mục
-gốc để kiểm tra luồng dữ liệu bằng các module giả lập. Sau khi ghép đủ ba
-module và cài `requirements.txt`, chạy `bash scripts/check.sh full`.
-Bộ kiểm tra tích hợp dùng dữ liệu mô phỏng cho bước suy luận YOLO.
-Các thư viện cho Gemma qua Transformers nằm trong `requirements-gemma.txt`.
+Nhánh `main` tổng hợp các module dùng chung kiểu dữ liệu trong
+`src/contracts.py` và cấu hình mẫu `configs/config.json`.
+
+| Thư mục | Chức năng | Trạng thái trên `main` |
+| --- | --- | --- |
+| `src/detection/` | Phát hiện và theo dõi phương tiện | Chờ ghép từ `feat/module-1` |
+| `src/violation/` | Đọc màu đèn và xác định xe qua vạch | Đã tích hợp |
+| `src/reasoning/` | Đánh giá sự kiện bằng quy tắc và Gemma | Chờ ghép từ `feat/module-3` |
+| `src/integration/` | Chuyển dữ liệu giữa các module | Đã có luồng xử lý khung hình |
+
+## Kiểm thử
+
+Sau khi cài `requirements.txt`, chạy `bash scripts/check.sh` từ thư mục gốc.
+Khi đã ghép đủ ba module, chạy `bash scripts/check.sh full` để kiểm tra thêm
+luồng xử lý từ phát hiện xe đến kết luận sự kiện. Bài kiểm tra này mô phỏng
+đầu ra YOLO. Các thư viện để chạy Gemma qua Transformers nằm trong
+`requirements-gemma.txt`.
 
 ## Bản thử nghiệm độc lập với Ollama
 
 `detect.py` dùng `camera.example.json` và chạy độc lập với khung T06.
 
-Phát hiện các trường hợp nghi vượt đèn đỏ từ video camera giao thông cố định.
-
 - **YOLO26 Nano + ByteTrack** phát hiện và theo dõi ô tô, xe máy, xe buýt và xe tải theo ID.
 - Chương trình lấy điểm giữa cạnh dưới của khung xe, kiểm tra xe cắt qua đoạn vạch dừng theo hướng đã cấu hình và chọn hai khung hình kẹp thời điểm cắt vạch.
 - **Gemma 4 Vision** đọc màu đèn trong hai ảnh cắt qua Ollama. Sự kiện được đánh dấu nghi vượt đèn đỏ khi cả hai ảnh đều được đọc là đèn đỏ.
 
-## Cài đặt
+### Cài đặt
 
 Cần Python 3.11 hoặc 3.12 và [Ollama](https://ollama.com/download). YOLO tải trọng số mặc định ở lần chạy đầu. Có thể dùng trọng số YOLO cục bộ qua `--weights`.
 
@@ -37,7 +44,7 @@ ollama pull gemma4:e2b
 
 Nếu Ollama chưa chạy nền, mở terminal riêng và chạy `ollama serve`.
 
-## Hiệu chỉnh camera
+### Hiệu chỉnh camera
 
 Mỗi cấu hình áp dụng cho một hướng xe chạy và cụm đèn điều khiển hướng đó. Tọa độ nằm trong khoảng 0–1 tính theo chiều rộng và chiều cao ảnh, với gốc ở góc trên bên trái.
 
@@ -56,7 +63,7 @@ python detect.py traffic.mp4 --camera camera.json --preview preview.png
 
 Chỉnh `camera.json` rồi tạo lại ảnh xem trước cho tới khi các dấu khớp với camera của bạn.
 
-## Phân tích video
+### Phân tích video
 
 ```bash
 python detect.py traffic.mp4 --camera camera.json --output runs/intersection-01
