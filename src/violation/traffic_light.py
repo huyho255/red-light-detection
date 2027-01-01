@@ -53,13 +53,16 @@ class TrafficLight:
 
     def _read_raw(self, image):
         self.conflict = False
+        self.dark = False
         check_image(image)
         h, w = image.shape[:2]
         x, y, r, b = [round(n * k) for n, k in zip(self.roi, (w, h, w, h))]
         if x >= r or y >= b:
             return "unknown"
         hue, sat, val = cv2.split(cv2.cvtColor(image[y:b, x:r], cv2.COLOR_BGR2HSV))
-        active = (sat >= self.s) & (val >= self.v)
+        bright = val >= self.v
+        self.dark = np.count_nonzero(bright) < self.ratio * bright.size
+        active = (sat >= self.s) & bright
         masks = {
             "red": (hue <= 10) | (hue >= 165),
             "yellow": (hue >= 15) & (hue <= 36),
@@ -81,8 +84,8 @@ class TrafficLight:
 
     def read(self, image):
         raw = self.raw = self._read_raw(image)
-        # Nhiều màu cùng sáng có thể là chuyển pha, không mượn pha cũ.
-        if self.conflict:
+        # Chỉ khung tối mới có thể là khoảng tắt do PWM.
+        if raw == "unknown" and not self.dark:
             self.last_stable = "unknown"
             self.pwm_missing = 0
             return "unknown"

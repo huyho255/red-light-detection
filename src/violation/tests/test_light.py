@@ -69,6 +69,21 @@ class ColorTest(unittest.TestCase):
         self.assertEqual(light.read(frame(color=(0, 0, 0)).image), "unknown")
         self.assertEqual(light.source, "unknown")
 
+    def test_bright_unknown_cancels_hold(self):
+        for color in ((255, 255, 255), (255, 0, 0)):
+            with self.subTest(color=color):
+                light = TrafficLight(dict(CONFIG, pwm_hold=2))
+                self.assertEqual(light.read(frame().image), "red")
+                self.assertEqual(light.read(frame(color=color).image), "unknown")
+                self.assertEqual(light.source, "unknown")
+                self.assertEqual(light.read(frame(color=(0, 0, 0)).image), "unknown")
+
+    def test_empty_crop_cancels_hold(self):
+        light = TrafficLight(dict(CONFIG, pwm_hold=2))
+        self.assertEqual(light.read(frame().image), "red")
+        self.assertEqual(light.read(np.zeros((1, 1, 3), np.uint8)), "unknown")
+        self.assertEqual(light.source, "unknown")
+
     def test_gap_cancels_hold(self):
         from src.violation.monitor import Monitor
 
