@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock
 
 from src.contracts import Crossing, Decision, Evidence, Frame, Track
-from src.integration.pipeline import Modules, analyze_frames
+from src.integration.pipeline import Modules, analyze_frames, review_crossing
 
 
 class PipelineTests(unittest.TestCase):
@@ -34,3 +34,16 @@ class PipelineTests(unittest.TestCase):
         self.modules.reviewer.evaluate.return_value = Decision("bad", "clear", "ok", False)
         with self.assertRaises(ValueError):
             analyze_frames([self.frame], self.modules)
+
+    def test_review_crossing_passes_ordered_evidence_paths(self) -> None:
+        image_paths = ("before.jpg", "crossing.jpg", "after.jpg")
+        decision = Decision(self.event.event_id, "candidate", "red", False)
+        self.modules.reviewer.evaluate.return_value = decision
+
+        self.assertEqual(
+            review_crossing(self.event, self.modules, image_paths),
+            decision,
+        )
+        self.modules.reviewer.evaluate.assert_called_once_with(
+            Evidence(self.event, image_paths)
+        )

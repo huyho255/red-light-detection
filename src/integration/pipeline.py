@@ -29,8 +29,12 @@ def analyze_frames(frames: Iterable[Frame], modules: Modules) -> list[Decision]:
     return decisions
 
 
-def review_crossing(crossing: Crossing, modules: Modules) -> Decision:
-    decision = modules.reviewer.evaluate(Evidence(crossing))
+def review_crossing(
+    crossing: Crossing,
+    modules: Modules,
+    image_paths: tuple[str, ...] = (),
+) -> Decision:
+    decision = modules.reviewer.evaluate(Evidence(crossing, image_paths))
     if decision.event_id != crossing.event_id:
         raise ValueError(f"review_crossing: unexpected id {decision.event_id!r}")
     return decision
