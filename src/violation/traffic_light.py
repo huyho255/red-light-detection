@@ -28,6 +28,8 @@ def check_image(a):
 class TrafficLight:
     def __init__(self, config):
         self.vertical = config.get("vertical_lamps", False)
+        if type(self.vertical) is not bool:
+            raise ValueError("vertical_lamps must be a boolean")
         self.roi = coords(config["light_roi"], 4)
         x, y, r, b = self.roi
         if x >= r or y >= b:

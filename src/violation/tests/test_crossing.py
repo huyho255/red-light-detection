@@ -28,6 +28,16 @@ class CrossingTest(unittest.TestCase):
         self.assertEqual(run([52.3, 47.7], stop_line=diagonal), [])
         self.assertEqual(len(run([55, 45], stop_line=diagonal)), 1)
 
+    def test_camera_flags_require_json_booleans(self):
+        for key in ("motion_guard", "vertical_lamps"):
+            for value in ("false", "true", 1, 0, None):
+                with self.subTest(key=key, value=value):
+                    with self.assertRaisesRegex(ValueError, key):
+                        Monitor({**CONFIG, key: value})
+            monitor = Monitor({**CONFIG, key: False})
+            self.assertFalse(monitor.guard)
+            self.assertFalse(monitor.light.vertical)
+
     def test_demo(self):
         self.assertEqual(
             run([80, 70, 60, 40, 30, 20]), [Crossing("demo:7:3", "demo", 3, 120, track(40), "red")]

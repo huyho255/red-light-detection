@@ -18,7 +18,10 @@ class Monitor:
         self.scene_breaks = set(cuts)
         self.line = StopLine(cfg)
         self.light = TrafficLight(cfg)
-        self.guard = cfg.get("motion_guard", False) and self.line.sign == 1
+        motion_guard = cfg.get("motion_guard", False)
+        if type(motion_guard) is not bool:
+            raise ValueError("motion_guard must be a boolean")
+        self.guard = motion_guard and self.line.sign == 1
         self.emitted: set[int] = set()
         self.samples = {}
         self.video = None
