@@ -297,6 +297,27 @@ class VideoRunnerTests(unittest.TestCase):
             self.assertEqual(len(paths), 3)
             self.assertTrue(all((self.output_path / path).is_file() for path in paths))
 
+    def test_vehicle_lookup_handles_reordered_and_missing_tracks(self) -> None:
+        self.install_fake_cv2(FakeCV2([(True, FakeImage()) for _ in range(3)]))
+        modules = self.make_modules({
+            0: list(reversed(TRACKS)),
+            1: list(TRACKS),
+            2: [TRACKS[1]],
+        })
+        with patch("src.integration.video.load_modules", return_value=modules):
+            run_video(self.make_options())
+        first, second = modules.reviewer.evidence
+        self.assertEqual(first.crossing.track.track_id, TRACKS[0].track_id)
+        self.assertEqual(second.crossing.track.track_id, TRACKS[1].track_id)
+        self.assertEqual(
+            [Path(path).name.rsplit("_", 1)[-1] for path in first.images],
+            ["before.jpg", "crossing.jpg"],
+        )
+        self.assertEqual(
+            [Path(path).name.rsplit("_", 1)[-1] for path in second.images],
+            ["before.jpg", "crossing.jpg", "after.jpg"],
+        )
+
     def test_stale_crossing_cannot_claim_current_video_evidence(self) -> None:
         self.install_fake_cv2(FakeCV2([(True, FakeImage())]))
         modules = self.make_modules({0: [TRACKS[0]]})

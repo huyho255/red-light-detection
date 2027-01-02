@@ -78,7 +78,7 @@ class PendingEvidence:
 @dataclass
 class ProcessedFrame:
     frame: Frame
-    tracks: list[Track]
+    tracks_by_id: dict[int, Track]
     crossings: list[Crossing]
     annotated: Any
 
@@ -198,9 +198,9 @@ def _process_frames(session: VideoSession) -> None:
             PreviousFrame(
                 result.frame.index,
                 image.copy(),
-                {track.track_id: track for track in result.tracks},
+                result.tracks_by_id,
             )
-            if result.tracks else None
+            if result.tracks_by_id else None
         )
         session.frame_index += 1
     if session.last_annotated is None:
@@ -258,7 +258,8 @@ def _process_frame(session: VideoSession, image: Any) -> ProcessedFrame:
     crossings = session.modules.monitor.observe(frame, tracks)
     for crossing in crossings:
         validate_crossing_frame(crossing, frame, tracks)
-    result = ProcessedFrame(frame, tracks, crossings, image.copy())
+    tracks_by_id = {track.track_id: track for track in tracks}
+    result = ProcessedFrame(frame, tracks_by_id, crossings, image.copy())
     config = session.runtime.config.get("violation", session.runtime.config)
     if frame.index in config.get("scene_breaks", ()):
         _finish_pending(session)
@@ -270,9 +271,8 @@ def _process_frame(session: VideoSession, image: Any) -> ProcessedFrame:
 
 
 def _resolve_pending(session: VideoSession, result: ProcessedFrame) -> None:
-    active_tracks = {track.track_id: track for track in result.tracks}
     for track_id, pending in tuple(session.pending.items()):
-        track = active_tracks.get(track_id)
+        track = result.tracks_by_id.get(track_id)
         if track is not None and result.frame.index == pending.crossing.index + 1:
             pending.paths.append(
                 _save_evidence(
@@ -391,7 +391,7 @@ def _draw_roi(session: VideoSession, image: Any) -> None:
 
 def _annotate_frame(session: VideoSession, result: ProcessedFrame) -> None:
     cv2 = session.runtime.resources.cv2
-    for track in result.tracks:
+    for track in result.tracks_by_id.values():
         _draw_box(session, result.annotated, track)
         cv2.putText(
             result.annotated,
