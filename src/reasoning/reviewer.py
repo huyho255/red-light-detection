@@ -144,7 +144,7 @@ class Reviewer:
 
     def _review_with_gemma(self, evidence: Evidence) -> Decision:
         crossing = evidence.crossing
-        image_paths = tuple(str(path) for path in evidence.images)
+        image_paths = tuple(os.fsdecode(path) for path in evidence.images)
         try:
             raw_text = self._get_model().generate(image_paths, crossing.track.bbox)
             context, reason = parse_context(raw_text)
