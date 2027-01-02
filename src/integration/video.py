@@ -62,7 +62,6 @@ class PreviousFrame:
 
 @dataclass
 class VideoRuntime:
-    options: VideoOptions
     config: Config
     resources: VideoResources
     output_directory: Path
@@ -161,7 +160,7 @@ def run_video(options: VideoOptions) -> Path:
     except (KeyError, TypeError) as error:
         raise ValueError(f"run_video: invalid camera configuration: {error}") from error
     resources = open_video(options.video, output_directory)
-    runtime = VideoRuntime(options, config, resources, output_directory, video_id)
+    runtime = VideoRuntime(config, resources, output_directory, video_id)
     try:
         return _run_open_video(runtime, modules)
     finally:
