@@ -77,6 +77,8 @@ def _validate_context_payload(payload: object) -> tuple[str, str]:
         raise ValueError(
             f"parse_context: reason must be a non-empty str, got {reason!r}"
         )
+    if "\x00" in reason:
+        raise ValueError("parse_context: reason contains a NUL character")
     try:
         reason.encode("utf-8")
     except UnicodeEncodeError as error:
@@ -104,6 +106,8 @@ def fallback_decision(crossing: Crossing, cause: str) -> Decision:
     """Ask for human review when the model is unavailable."""
     # Filesystem errors may include undecodable path bytes represented as surrogates.
     cause = cause.encode("utf-8", errors="backslashreplace").decode("utf-8")
+    # Some CSV readers silently truncate text at an embedded NUL.
+    cause = cause.replace("\x00", "\\x00")
     cause = " ".join(cause.split())[:MAX_REASON_CHARS]
     summary = (
         f"red signal; Gemma review unavailable ({cause}); needs human review"

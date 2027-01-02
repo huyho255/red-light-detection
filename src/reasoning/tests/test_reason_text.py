@@ -31,3 +31,24 @@ class ReasonTextTests(unittest.TestCase):
                 decision = self.reviewer.evaluate(self.evidence)
         self.assertEqual(decision.verdict, "review")
         self.assertIn(rb"\udc80", decision.reason.encode("utf-8"))
+
+    def test_nul_character_in_model_reply_falls_back(self) -> None:
+        with patch.object(self.reviewer, "_get_model") as get_model:
+            get_model.return_value.generate.return_value = (
+                r'{"context":"none","reason":"important\u0000context"}'
+            )
+            with self.assertLogs("src.reasoning.reviewer", level="WARNING"):
+                decision = self.reviewer.evaluate(self.evidence)
+        self.assertEqual(decision.verdict, "review")
+        self.assertFalse(decision.used_model)
+        self.assertIn("NUL", decision.reason)
+        self.assertNotIn("\x00", decision.reason)
+
+    def test_nul_character_in_model_error_preserves_remaining_text(self) -> None:
+        with patch.object(self.reviewer, "_get_model") as get_model:
+            get_model.return_value.generate.side_effect = OSError("file\x00missing")
+            with self.assertLogs("src.reasoning.reviewer", level="WARNING"):
+                decision = self.reviewer.evaluate(self.evidence)
+        self.assertEqual(decision.verdict, "review")
+        self.assertNotIn("\x00", decision.reason)
+        self.assertIn(r"file\x00missing", decision.reason)
