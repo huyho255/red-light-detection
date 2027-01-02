@@ -39,7 +39,7 @@ class StopLine:
         x = before.point[0] + fraction * (after.point[0] - before.point[0])
         y = before.point[1] + fraction * (after.point[1] - before.point[1])
         along = ((x - self.start[0]) * self.dx + (y - self.start[1]) * self.dy)
-        if 0 <= along <= self.length ** 2:
+        if 0 <= along <= self.dx * self.dx + self.dy * self.dy:
             return fraction
         return None
 

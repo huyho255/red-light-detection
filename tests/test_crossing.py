@@ -34,3 +34,9 @@ class CrossingTests(unittest.TestCase):
     def test_observe_rejects_stale_pair_without_bulk_cleanup(self) -> None:
         self.tracker.observe(1, 0, (40, 60))
         self.assertIsNone(self.tracker.observe(1, 4, (40, 40)))
+
+    def test_diagonal_endpoint_is_inside(self) -> None:
+        line = StopLine((0, 0), (1, 5), (0, 3), 0)
+        tracker = CrossingTracker(line, 1)
+        tracker.observe(1, 0, (1, 6))
+        self.assertIsNotNone(tracker.observe(1, 1, (1, 4)))
