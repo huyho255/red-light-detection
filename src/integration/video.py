@@ -168,8 +168,10 @@ def run_video(options: VideoOptions) -> Path:
     try:
         return _run_open_video(runtime)
     finally:
-        resources.capture.release()
-        resources.writer.release()
+        try:
+            resources.capture.release()
+        finally:
+            resources.writer.release()
 
 
 def _run_open_video(runtime: VideoRuntime) -> Path:
