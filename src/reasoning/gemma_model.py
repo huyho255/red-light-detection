@@ -93,7 +93,7 @@ class GemmaModel:
     def generate(self, image_paths: tuple[str, ...], bbox: Bbox) -> str:
         # Validate and read images before lazy-loading weights to fail fast.
         images = load_evidence_images(image_paths, bbox)
-        return self._run(self._ensure_loaded(), images)
+        return self._run(images, self._ensure_loaded())
 
     def _ensure_loaded(self) -> tuple[Any, Any]:
         if self._import_error is not None:
@@ -118,7 +118,7 @@ class GemmaModel:
         model.eval()
         return processor, model
 
-    def _run(self, backend: tuple[Any, Any], images: list[Any]) -> str:
+    def _run(self, images: list[Any], backend: tuple[Any, Any]) -> str:
         import torch
 
         processor, model = backend
