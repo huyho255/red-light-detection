@@ -61,3 +61,16 @@ class CalibrationTests(unittest.TestCase):
     def test_pixel_boundary_roundoff_in_signal_crop(self) -> None:
         camera = self.load(signal_roi=[0.29, 0.57, 0.55, 0.67])
         self.assertEqual(camera.signal_bounds(100, 100), (29, 57, 55, 67))
+
+    def test_gap_boundary_includes_the_last_allowed_frame(self) -> None:
+        self.assertEqual(self.load(max_gap_seconds=0.58).max_gap_frames(50), 29)
+        self.assertEqual(self.load(max_gap_seconds=0.579999).max_gap_frames(50), 28)
+
+    def test_invalid_fps_and_unrepresentable_gap(self) -> None:
+        for fps in (0, -1, float("inf"), float("nan")):
+            with self.subTest(fps=fps), self.assertRaisesRegex(ValueError, "frame rate"):
+                self.load().max_gap_frames(fps)
+        with self.assertRaisesRegex(ValueError, "max_gap_seconds"):
+            self.load(max_gap_seconds=10).max_gap_frames(1e308)
+        with self.assertRaisesRegex(ValueError, "max_gap_seconds"):
+            self.load().max_gap_frames(1)

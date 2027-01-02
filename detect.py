@@ -62,6 +62,17 @@ class Camera:
         StopLine(start, end, approach, margin)
         return cls(start, end, approach, signal, margin, gap)
 
+    def max_gap_frames(self, fps: float) -> int:
+        if not isfinite(fps) or fps <= 0:
+            raise ValueError("could not determine video frame rate")
+        if not isfinite(self.max_gap_seconds * fps):
+            raise ValueError("max_gap_seconds exceeds the video frame range")
+        # Interpret decimal settings as entered; e.g. 0.58 * 50 rounds below 29.
+        frame_gap = floor(Decimal(str(self.max_gap_seconds)) * Decimal(str(fps)))
+        if frame_gap < 1:
+            raise ValueError("max_gap_seconds must cover at least one video frame")
+        return frame_gap
+
     def signal_bounds(self, width: int, height: int) -> tuple[int, int, int, int]:
         if width <= 0 or height <= 0:
             raise ValueError("expected positive image dimensions")
@@ -137,14 +148,7 @@ def analyze(cv2, capture, first_frame, camera, args) -> dict[str, int]:
     from ultralytics import YOLO
 
     fps = capture.get(cv2.CAP_PROP_FPS)
-    if not isfinite(fps) or fps <= 0:
-        raise ValueError("could not determine video frame rate")
-    frame_gap = camera.max_gap_seconds * fps
-    if not isfinite(frame_gap):
-        raise ValueError("max_gap_seconds exceeds the video frame range")
-    max_gap = floor(frame_gap)
-    if max_gap < 1:
-        raise ValueError("max_gap_seconds must cover at least one video frame")
+    max_gap = camera.max_gap_frames(fps)
     model = YOLO(args.weights)
     classes = [key for key, name in model.names.items() if name in VEHICLES]
     if not classes:
