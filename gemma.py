@@ -56,6 +56,10 @@ def read_signal(
             reply = json.load(response)
             if isinstance(reply, dict) and reply.get("error"):
                 raise ValueError(reply["error"])
+            if isinstance(reply, dict) and (
+                reply.get("done", True) is not True or reply.get("done_reason") == "length"
+            ):
+                raise ValueError("incomplete Ollama response")
             content = reply["message"]["content"]
         signal = json.loads(content, object_pairs_hook=_unique_fields)
         if not isinstance(signal, dict) or set(signal) != {"before", "after"}:

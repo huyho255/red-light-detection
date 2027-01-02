@@ -30,3 +30,13 @@ class SignalTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(RuntimeError, "model unavailable"):
                 read_signal("http://localhost", "gemma", b"a", b"b", 1)
+
+    def test_unfinished_reply_is_not_a_signal(self) -> None:
+        import json
+
+        content = json.dumps({"before": "red", "after": "red"})
+        reply = {"done": False, "message": {"content": content}}
+        with patch("gemma.urlopen") as request:
+            request.return_value.__enter__.return_value.read.return_value = json.dumps(reply)
+            with self.assertRaisesRegex(RuntimeError, "incomplete"):
+                read_signal("http://localhost", "gemma", b"a", b"b", 1)
