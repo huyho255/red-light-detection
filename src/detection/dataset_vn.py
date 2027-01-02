@@ -204,9 +204,19 @@ def _predict_teacher(
 
     detections: list[tuple[str, tuple[float, float, float, float]]] = []
     for box, conf, cls_id in zip(xyxy_arr, conf_arr, cls_arr):
-        if float(conf) < conf_thresh:
+        confidence = float(conf)
+        class_id = float(cls_id)
+        if (
+            box.shape != (4,)
+            or not np.isfinite(box).all()
+            or not conf_thresh <= confidence <= 1.0
+            or not math.isfinite(class_id)
+            or int(class_id) != class_id
+            or box[2] <= box[0]
+            or box[3] <= box[1]
+        ):
             continue
-        cls_name = names.get(int(cls_id), "")
+        cls_name = names.get(int(class_id), "")
         if cls_name in CLASS_TO_ID:
             detections.append(
                 (cls_name, (float(box[0]), float(box[1]), float(box[2]), float(box[3])))

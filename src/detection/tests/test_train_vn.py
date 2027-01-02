@@ -9,6 +9,7 @@ import numpy as np
 
 from src.detection.dataset_vn import (
     CLASS_TO_ID,
+    _predict_teacher,
     augment_vn_traffic,
     build_vn_dataset,
     is_frame_allowed,
@@ -68,6 +69,31 @@ class TrainVNTest(unittest.TestCase):
             for dimensions in ((invalid, 20), (20, invalid)):
                 with self.subTest(size=dimensions), self.assertRaises(ValueError):
                     xyxy_to_yolo([1., 2., 10., 12.], *dimensions)
+
+    def test_teacher_discards_invalid_rows_before_augmentation(self) -> None:
+        valid_box = [1.0, 2.0, 12.0, 20.0]
+        rows = [
+            (valid_box, .8, 1),
+            (valid_box, float("nan"), 1),
+            (valid_box, 1.1, 1),
+            (valid_box, .8, float("nan")),
+            (valid_box, .8, 1.5),
+            ([0, 2, float("inf"), 20], .8, 1),
+            ([float("nan"), 2, 12, 20], .8, 1),
+            ([13, 2, 12, 20], .8, 1),
+        ]
+        boxes, confidence, classes = zip(*rows)
+        teacher = Mock()
+        predictions = Mock(xyxy=boxes, conf=confidence)
+        predictions.cls = classes
+        teacher.predict.return_value = [Mock(names=None, boxes=predictions)]
+        actual = _predict_teacher(
+            teacher, {1: "motorcycle"}, np.zeros((30, 30, 3), np.uint8), .3
+        )
+        self.assertEqual(actual, [("motorcycle", tuple(valid_box))])
+        self.assertEqual(_predict_teacher(
+            teacher, {1: "motorcycle"}, np.zeros((30, 30, 3), np.uint8), .9
+        ), [])
 
     def test_augment_vn_traffic_preserves_input_and_dims(self):
         img = np.full((120, 160, 3), 128, dtype=np.uint8)
