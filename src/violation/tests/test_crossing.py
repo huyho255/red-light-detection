@@ -142,3 +142,11 @@ class CrossingTest(unittest.TestCase):
         self.assertEqual(
             len(m.observe(Frame("s", 1, 40, nxt), [Track(1, "car", (50, 24, 150, 94), 0.8)])), 1
         )
+
+    def test_subpixel_motion_crop(self) -> None:
+        from src.violation.motion import sample
+
+        for box in [(0.1, 0.1, 0.2, 0.2), (99.8, 99.8, 99.9, 99.9)]:
+            x, y, _, crop = sample(frame().image, box)
+            self.assertEqual(crop.shape, (1, 1))
+            self.assertEqual((x, y), (int(box[0]), int(box[1])))

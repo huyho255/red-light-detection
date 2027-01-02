@@ -1,14 +1,16 @@
 """Kiểm tra chuyển động thân xe khi đáy hộp nhảy do che khuất."""
 
+from math import ceil, floor
+
 import cv2
 import numpy as np
 
 
 def sample(image, box):
     a, b, c, d = box
-    x = max(0, round(a - 0.45 * (c - a)))
-    y = max(0, round(b - 0.40 * (d - b)))
-    crop = image[y : int(d + 0.30 * (d - b)), x : int(c + 0.45 * (c - a))]
+    x = max(0, floor(a - 0.45 * (c - a)))
+    y = max(0, floor(b - 0.40 * (d - b)))
+    crop = image[y : ceil(d + 0.30 * (d - b)), x : ceil(c + 0.45 * (c - a))]
     return x, y, box, cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
 
 
