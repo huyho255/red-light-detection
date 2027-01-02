@@ -78,3 +78,9 @@ class EvidenceTests(unittest.TestCase):
         event = json.loads(json.dumps(self.record(123)))
         self.assertEqual((event["track_id"], event["vehicle"], event["model"]), (123, "car", "demo"))
         self.assertEqual((event["before_frame"], event["after_frame"]), (3, 6))
+
+    def test_failed_context_write_stops_inference(self) -> None:
+        with patch("detect.write_image", side_effect=OSError("disk full")):
+            with self.assertRaisesRegex(OSError, "disk full"):
+                self.record()
+        self.read.assert_not_called()
