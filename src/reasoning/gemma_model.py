@@ -37,7 +37,19 @@ def load_evidence_images(paths: tuple[str, ...], bbox: Bbox) -> list[Any]:
             f"load_evidence_images: expected {MIN_EVIDENCE_IMAGES}-"
             f"{MAX_EVIDENCE_IMAGES} images, got {count}"
         )
+    if count == 1:
+        image = _open_rgb_image(paths[0])
+        if not _box_fits_frame(image, bbox):
+            raise EvidenceImageError(f"crossing bbox outside evidence frame: {bbox}")
+        return [_mark_vehicle(image, bbox)]
     return [_mark_vehicle(_open_rgb_image(path), bbox) for path in paths]
+
+
+def _box_fits_frame(image: Any, bbox: Bbox) -> bool:
+    # Only the crossing image can be checked against the v1 crossing bbox.
+    width, height = image.size
+    left, top, right, bottom = bbox
+    return 0 <= left < right <= width and 0 <= top < bottom <= height
 
 
 def _open_rgb_image(path_text: str) -> Any:
