@@ -305,6 +305,16 @@ class VideoRunnerTests(unittest.TestCase):
         self.assertFalse(module_runs[0].reviewer.evidence)
         self.assertTrue(second_config["use_gemma"])
 
+    def test_no_after_photo_across_decode_gap(self) -> None:
+        frames = [(True, FakeImage()), (True, FakeImage()), (False, None), (True, FakeImage())]
+        self.install_fake_cv2(FakeCV2(frames))
+        modules = self.make_modules({i: [TRACKS[0]] for i in (0, 1, 3)})
+        with patch("src.integration.video.load_modules", return_value=modules):
+            run_video(self.make_options())
+        evidence, = modules.reviewer.evidence
+        self.assertEqual(len(evidence.images), 2)
+        self.assertTrue(evidence.images[-1].endswith("_crossing.jpg"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -245,7 +245,7 @@ def _resolve_pending(session: VideoSession, result: ProcessedFrame) -> None:
     active_tracks = {track.track_id: track for track in result.tracks}
     for track_id, pending in tuple(session.pending.items()):
         track = active_tracks.get(track_id)
-        if track is not None:
+        if track is not None and result.frame.index == pending.crossing.index + 1:
             pending.paths.append(
                 _save_evidence(
                     session,
