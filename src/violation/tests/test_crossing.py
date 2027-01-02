@@ -108,6 +108,35 @@ class CrossingTest(unittest.TestCase):
                 monitor.observe(frame(0), [track(80, x=10)])
                 self.assertEqual(bool(monitor.observe(frame(1), [track(47, x=end_x)])), is_crossing)
 
+    def test_sloped_endpoints_across_resolutions(self) -> None:
+        from itertools import product
+        import numpy as np
+        from src.contracts import Frame, Track
+
+        sizes = [(640, 480), (1280, 720), (1920, 1080), (1080, 1920), (853, 479)]
+        images = {size: np.zeros((size[1], size[0], 3), np.uint8) for size in sizes}
+        cases = product(sizes, ((0.3, 0.7), (0.7, 0.3)), (0, 1), (-1, 0, 1), ("up", "down"))
+        for size, (start_y, end_y), endpoint, offset, direction in cases:
+            width, height = size
+            start, end = (0.2, start_y), (0.8, end_y)
+            dx, dy = end[0] - start[0], end[1] - start[1]
+            x, y = (start, end)[endpoint]
+            # Cross exactly at an endpoint, or one horizontal pixel inside or outside it.
+            delta_x = offset * (1 if endpoint else -1) / width
+            center_x, center_y = x + delta_x, y + dy * delta_x / dx
+            distances = (0.15, -0.05) if direction == "up" else (-0.05, 0.15)
+            positions = [(center_x - d * dy, center_y + d * dx) for d in distances]
+            tracks = [
+                Track(7, "car", ((px - 0.05) * width, (py - 0.08) * height,
+                                  (px + 0.05) * width, py * height), 0.9)
+                for px, py in positions
+            ]
+            monitor = Monitor(dict(CONFIG, stop_line=[start, end], direction=direction))
+            with self.subTest(size=size, endpoint=endpoint, start_y=start_y, offset=offset, direction=direction):
+                self.assertEqual(monitor.observe(Frame("v", 0, 0, images[size]), [tracks[0]]), [])
+                events = monitor.observe(Frame("v", 1, 40, images[size]), [tracks[1]])
+                self.assertEqual(len(events), int(offset <= 0))
+
     def test_two(self):
         m = Monitor(CONFIG)
         self.assertEqual(m.observe(frame(), []), [])
