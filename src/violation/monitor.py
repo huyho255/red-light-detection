@@ -52,7 +52,7 @@ class Monitor:
                 or t.category not in ("car", "motorcycle", "truck", "bus")
             ):
                 raise ValueError("invalid track geometry, category or score")
-            unique[t.track_id] = (t, (l + r) / (2 * w), b / h)
+            unique[t.track_id] = (t, (float(l) + float(r)) / (2 * w), b / h)
         new_scene = self.video != frame.video_id or any(
             self.index < cut <= frame.index for cut in self.scene_breaks
         )
