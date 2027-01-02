@@ -40,3 +40,9 @@ class OllamaTests(unittest.TestCase):
         self.assertEqual(payload["model"], "gemma")
         self.assertEqual(set(payload["format"]["required"]), {"before", "after"})
         self.assertFalse(payload["format"]["additionalProperties"])
+
+    def test_network_timeout_propagates_with_inference_context(self) -> None:
+        self.send.side_effect = TimeoutError("timed out")
+        with self.assertRaisesRegex(RuntimeError, "timed out"):
+            self.read()
+        self.assertEqual(self.send.call_args.kwargs["timeout"], 2.5)
