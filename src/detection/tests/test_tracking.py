@@ -1,5 +1,7 @@
 import unittest
 from unittest.mock import patch
+import numpy as np
+from scipy.optimize import linear_sum_assignment
 from src.contracts import Track
 from src.detection.tracking import KinematicTrackerBridge, box_iou, collect
 from .fixtures import model, NAMES
@@ -68,6 +70,28 @@ class TrackingTest(unittest.TestCase):
                 )
             self.assertEqual([tr.track_id for tr in actual], expected_ids)
             self.assertEqual(overlap.call_count, expected_calls)
+
+    def test_kinematic_assignment_retains_exact_costs(self) -> None:
+        bridge = KinematicTrackerBridge()
+        initial = [
+            (10, "car", (10., 10., 30., 30.), .9),
+            (11, "bus", (70., 70., 90., 90.), .8),
+        ]
+        incoming = [
+            (12, "car", (12., 8., 32., 28.), .9),
+            (13, "bus", (72., 68., 92., 88.), .8),
+        ]
+        bridge.update(0, [], initial, 100, 100)
+        with patch(
+            "src.detection.tracking.linear_sum_assignment",
+            wraps=linear_sum_assignment,
+        ) as assign:
+            tracks = bridge.update(1, [], incoming, 100, 100)
+        expected_cost = 2.0 / max(20 * 1.2, 100 * .05) + 2.0 / max(20 * 1.9, 100 * .14)
+        np.testing.assert_array_equal(
+            assign.call_args.args[0], [[expected_cost, 10.0], [10.0, expected_cost]]
+        )
+        self.assertEqual([tr.track_id for tr in tracks], [10, 11])
 
     def test_confirmed_id_is_not_reused_for_new_tentative_track(self) -> None:
         bridge = KinematicTrackerBridge()

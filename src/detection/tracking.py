@@ -64,21 +64,27 @@ class KinematicTrackerBridge:
             clean_unconf.append((bt_id, cat, bbox, sc))
 
         if self.prev_unconf and clean_unconf:
+            geometry = [
+                (cat, (bbox[0] + bbox[2]) / 2, bbox[3],
+                 (bbox[2] - bbox[0]) * (bbox[3] - bbox[1]))
+                for _, cat, bbox, _ in clean_unconf
+            ]
             cost = np.full((len(self.prev_unconf), len(clean_unconf)), 10.0)
             for i, (pid, pcat, pbox, pf, pvx, pvy) in enumerate(self.prev_unconf):
                 dt = frame_idx - pf
                 px = (pbox[0] + pbox[2]) / 2 + pvx * dt
                 py = pbox[3] + pvy * dt
                 pw, ph = pbox[2] - pbox[0], pbox[3] - pbox[1]
-                for j, (bt_id, cat, bbox, sc) in enumerate(clean_unconf):
+                old_area = max(1.0, pw * ph)
+                x_scale = max(pw * 1.2, width * 0.05)
+                y_scale = max(ph * 1.9, height * 0.14)
+                for j, (cat, cx, by, area) in enumerate(geometry):
                     if cat != pcat:
                         continue
-                    cx, by = (bbox[0] + bbox[2]) / 2, bbox[3]
-                    bw, bh = bbox[2] - bbox[0], bbox[3] - bbox[1]
-                    if not (0.45 <= (bw * bh) / max(1.0, pw * ph) <= 2.2):
+                    if not 0.45 <= area / old_area <= 2.2:
                         continue
-                    dx = abs(cx - px) / max(pw * 1.2, width * 0.05)
-                    dy = abs(by - py) / max(ph * 1.9, height * 0.14)
+                    dx = abs(cx - px) / x_scale
+                    dy = abs(by - py) / y_scale
                     if dx <= 0.80 and dy <= 0.95:
                         cost[i, j] = dx + dy
             used_prev, matched_j, next_prev = set(), set(), []
