@@ -73,3 +73,8 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(event["error"], "offline")
         self.assertTrue((self.output / event["image"]).is_file())
         self.assertNotIn("signal", event)
+
+    def test_event_metadata_survives_json_round_trip(self) -> None:
+        event = json.loads(json.dumps(self.record(123)))
+        self.assertEqual((event["track_id"], event["vehicle"], event["model"]), (123, "car", "demo"))
+        self.assertEqual((event["before_frame"], event["after_frame"]), (3, 6))
