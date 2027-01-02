@@ -30,6 +30,13 @@ def baseline_decision(crossing: Crossing) -> Decision:
     )
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("parse_context: duplicate JSON keys")
+    return result
+
+
 def parse_context(text: object) -> tuple[str, str]:
     if not isinstance(text, str):
         raise ValueError(
@@ -41,7 +48,7 @@ def parse_context(text: object) -> tuple[str, str]:
         cleaned = fence_match.group(1).strip()
     try:
         # Never eval or execute model output; accept strict JSON data only.
-        payload = json.loads(cleaned)
+        payload = json.loads(cleaned, object_pairs_hook=_unique_object)
     except json.JSONDecodeError as error:
         raise ValueError(f"parse_context: invalid JSON ({error.msg})") from error
     return _validate_context_payload(payload)
