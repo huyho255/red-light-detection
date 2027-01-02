@@ -65,3 +65,11 @@ class VideoTests(unittest.TestCase):
         self.model.track.return_value = [Namespace(boxes=Namespace(id=None))]
         self.analyze_clip()
         self.assertFalse(self.log())
+
+    def test_existing_run_directory_protects_earlier_results(self) -> None:
+        self.output.mkdir()
+        log = self.output / "events.jsonl"
+        log.write_bytes(b"previous")
+        with self.assertRaises(FileExistsError):
+            self.analyze_clip()
+        self.assertEqual(log.read_bytes(), b"previous")
