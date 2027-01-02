@@ -105,6 +105,13 @@ def write_image(cv2, path: Path, frame) -> None:
         raise OSError(f"could not write image: {path}")
 
 
+def encode_signal_crop(cv2, crop) -> bytes:
+    ok, png = cv2.imencode(".png", crop)
+    if not ok:
+        raise OSError("could not encode the signal crop")
+    return png.tobytes()
+
+
 def record_crossing(cv2, args, camera, frame, box, track, vehicle, signals, event_base):
     evidence_name = f"frame-{event_base['after_frame']:08d}-track-{track}"
     context_path = args.output / f"{evidence_name}.jpg"
@@ -168,10 +175,10 @@ def analyze(cv2, capture, first_frame, camera, args) -> dict[str, int]:
             x1, y1, x2, y2 = camera.signal_bounds(width, height)
             signals.pop(frame_index - tracker.max_gap - 1, None)
             tracker.expire(frame_index)
-            ok, png = cv2.imencode(".png", frame[y1:y2, x1:x2])
-            if not ok:
-                raise OSError("could not encode the signal crop")
-            signals[frame_index] = png.tobytes()
+            # Keep the pre-inference pixels. Encoding is needed only for evidence,
+            # except the first crop which still checks the encoder before tracking.
+            crop = frame[y1:y2, x1:x2].copy()
+            signal_png = encode_signal_crop(cv2, crop) if frame_index == 0 else None
 
             result = model.track(
                 frame, persist=True, tracker="bytetrack.yaml", classes=classes,
@@ -190,9 +197,11 @@ def analyze(cv2, capture, first_frame, camera, args) -> dict[str, int]:
                     if crossing is None:
                         continue
                     before, fraction = crossing
+                    if signal_png is None:
+                        signal_png = encode_signal_crop(cv2, crop)
                     event = record_crossing(
                         cv2, args, camera, frame, box,
-                        track, model.names[int(cls)], (signals[before.frame], signals[frame_index]),
+                        track, model.names[int(cls)], (signals[before.frame], signal_png),
                         {
                             "before_frame": before.frame,
                             "after_frame": frame_index,
@@ -206,6 +215,11 @@ def analyze(cv2, capture, first_frame, camera, args) -> dict[str, int]:
                     if event["status"] == "inference_error":
                         print(event["error"], file=sys.stderr)
 
+            # Only a retained approach sample can be used as later crossing evidence.
+            if any(sample.frame == frame_index for sample in tracker.approaches.values()):
+                signals[frame_index] = (
+                    signal_png if signal_png is not None else encode_signal_crop(cv2, crop)
+                )
             ok, frame = capture.read()
             if not ok:
                 break
