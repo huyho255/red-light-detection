@@ -66,6 +66,15 @@ class CrossingTest(unittest.TestCase):
         self.assertEqual(run([70, 51, 49, 50, 49, 45])[0].index, 5)
         self.assertEqual(len(run([70, 30, 70, 30])), 1)
 
+    def test_exact_deadband_edges_do_not_confirm(self) -> None:
+        for direction, at_start, at_end in [
+            ("up", [52, 47], [53, 48]), ("down", [48, 53], [47, 52]),
+        ]:
+            with self.subTest(direction=direction):
+                self.assertEqual(run(at_start, direction=direction), [])
+                self.assertEqual(run(at_end, direction=direction), [])
+        self.assertEqual(len(run([52.0001, 47.9999])), 1)
+
     def test_sloped(self):
         self.assertEqual(len(run([75, 55], stop_line=[[0.2, 0.5], [0.8, 0.8]])), 1)
 

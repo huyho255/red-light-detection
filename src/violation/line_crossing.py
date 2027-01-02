@@ -1,8 +1,12 @@
 """Finite line with hysteresis. A crossing must occur on the actual polyline."""
 
 from dataclasses import dataclass
-from math import hypot
+from math import hypot, ulp
 from .traffic_light import coords
+
+
+# Distances use normalized image coordinates, so subtraction can lose a unit-scale ULP.
+NORMALIZED_ROUNDOFF = 4 * ulp(1.0)
 
 
 @dataclass
@@ -40,18 +44,19 @@ class StopLine:
 
     def update(self, key, index, x, y):
         side = (y - self.y0 - self.slope * (x - self.x0)) * self.sign / self.normal_length
+        confirmation_margin = self.margin + NORMALIZED_ROUNDOFF
         state = self.states.get(key)
         if state is None:
-            self.states[key] = State(index, x, side, side > self.margin)
+            self.states[key] = State(index, x, side, side > confirmation_margin)
             return False
         if state.armed and state.side >= 0 > side:
             # Giao điểm phải nằm giữa hai đầu vạch.
             cross_x = state.x + (x - state.x) * state.side / (state.side - side)
             state.intersects = self.x0 <= cross_x <= self.x1
         state.index, state.x, state.side = index, x, side
-        if side > self.margin:
+        if side > confirmation_margin:
             state.armed, state.intersects = True, False
-        elif side < -self.margin:
+        elif side < -confirmation_margin:
             emit = state.armed and state.intersects
             state.armed, state.intersects = False, False
             return emit
