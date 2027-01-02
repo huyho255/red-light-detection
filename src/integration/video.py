@@ -33,6 +33,7 @@ BOX_COLOR = (0, 255, 0)
 LINE_COLOR = (0, 255, 255)
 ROI_COLOR = (255, 0, 255)
 TEXT_COLOR = (255, 255, 255)
+PixelSegment = tuple[tuple[int, int], tuple[int, int]]
 
 
 @dataclass(frozen=True)
@@ -62,10 +63,12 @@ class PreviousFrame:
 
 @dataclass
 class VideoRuntime:
-    config: Config
     resources: VideoResources
     output_directory: Path
     video_id: str
+    scene_breaks: frozenset[int]
+    stop_line: PixelSegment | None
+    light_roi: PixelSegment | None
 
 
 @dataclass
@@ -160,14 +163,25 @@ def run_video(options: VideoOptions) -> Path:
     except (KeyError, TypeError) as error:
         raise ValueError(f"run_video: invalid camera configuration: {error}") from error
     resources = open_video(options.video, output_directory)
-    runtime = VideoRuntime(config, resources, output_directory, video_id)
     try:
+        runtime = _build_runtime(config, resources, output_directory)
         return _run_open_video(runtime, modules)
     finally:
         try:
             resources.capture.release()
         finally:
             resources.writer.release()
+
+
+def _build_runtime(
+    config: Config, resources: VideoResources, output_directory: Path
+) -> VideoRuntime:
+    settings = config.get("violation", config)
+    stop_line, light_roi = _overlay_geometry(settings, resources.dimensions)
+    return VideoRuntime(
+        resources, output_directory, config["video_id"],
+        frozenset(settings.get("scene_breaks", ())), stop_line, light_roi,
+    )
 
 
 def _run_open_video(runtime: VideoRuntime, modules: Modules) -> Path:
@@ -259,8 +273,7 @@ def _process_frame(session: VideoSession, image: Any) -> ProcessedFrame:
         validate_crossing_frame(crossing, frame, tracks)
     tracks_by_id = {track.track_id: track for track in tracks}
     result = ProcessedFrame(frame, tracks_by_id, crossings, image.copy())
-    config = session.runtime.config.get("violation", session.runtime.config)
-    if frame.index in config.get("scene_breaks", ()):
+    if frame.index in session.runtime.scene_breaks:
         _finish_pending(session)
         session.previous_frame = None
     _resolve_pending(session, result)
@@ -363,29 +376,34 @@ def _draw_box(session: VideoSession, image: Any, track: Track) -> None:
     session.runtime.resources.cv2.rectangle(image, first, second, BOX_COLOR, 2)
 
 
-def _draw_roi(session: VideoSession, image: Any) -> None:
-    cv2 = session.runtime.resources.cv2
-    height, width = image.shape[:2]
-    config = session.runtime.config.get("violation", session.runtime.config)
+def _overlay_geometry(
+    config: Config, dimensions: tuple[int, int]
+) -> tuple[PixelSegment | None, PixelSegment | None]:
+    width, height = dimensions
+    line_pixels = None
+    roi_pixels = None
     line = config.get("stop_line")
     if isinstance(line, list) and len(line) == 2:
         start = (round(line[0][0] * width), round(line[0][1] * height))
         end = (round(line[1][0] * width), round(line[1][1] * height))
-        cv2.line(image, start, end, LINE_COLOR, 2)
+        line_pixels = (start, end)
     roi = config.get("light_roi", config.get("signal_roi"))
     if isinstance(roi, list) and len(roi) == 4:
         x1, y1, x2, y2 = roi
         left, top = round(x1 * width), round(y1 * height)
         right, bottom = round(x2 * width), round(y2 * height)
-        if left >= right or top >= bottom:
-            return
-        cv2.rectangle(
-            image,
-            (left, top),
-            (right - 1, bottom - 1),
-            ROI_COLOR,
-            2,
-        )
+        if left < right and top < bottom:
+            roi_pixels = ((left, top), (right - 1, bottom - 1))
+    return line_pixels, roi_pixels
+
+
+def _draw_roi(session: VideoSession, image: Any) -> None:
+    runtime = session.runtime
+    cv2 = runtime.resources.cv2
+    if runtime.stop_line is not None:
+        cv2.line(image, *runtime.stop_line, LINE_COLOR, 2)
+    if runtime.light_roi is not None:
+        cv2.rectangle(image, *runtime.light_roi, ROI_COLOR, 2)
 
 
 def _annotate_frame(session: VideoSession, result: ProcessedFrame) -> None:

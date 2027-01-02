@@ -560,6 +560,33 @@ class VideoRunnerTests(unittest.TestCase):
             run_video(self.make_options())
         self.assertEqual(rectangle.call_args.args[1:3], ((99, 96), (99, 98)))
 
+    def test_overlay_geometry_is_prepared_once_per_video(self) -> None:
+        class CameraSettings(dict):
+            lookups: list[str] = []
+
+            def get(self, key: str, default: Any = None) -> Any:
+                self.lookups.append(key)
+                return super().get(key, default)
+
+        settings = CameraSettings({
+            "stop_line": [[0.2, 0.3], [0.9, 0.4]],
+            "light_roi": [0.1, 0.2, 0.9, 0.8],
+            "scene_breaks": [2],
+        })
+        self.install_fake_cv2(FakeCV2([(True, FakeImage()) for _ in range(3)]))
+        with (
+            patch("src.integration.video.read_config", return_value={"violation": settings}),
+            patch("src.integration.video.load_modules", return_value=self.make_modules()),
+            patch.object(self.fake_cv2, "line") as line,
+            patch.object(self.fake_cv2, "rectangle") as rectangle,
+        ):
+            run_video(self.make_options())
+        self.assertEqual(settings.lookups.count("stop_line"), 1)
+        self.assertEqual(settings.lookups.count("light_roi"), 1)
+        self.assertEqual(settings.lookups.count("scene_breaks"), 1)
+        self.assertEqual([call.args[1:3] for call in line.call_args_list], [((20, 30), (90, 40))] * 3)
+        self.assertEqual([call.args[1:3] for call in rectangle.call_args_list], [((10, 20), (89, 79))] * 3)
+
     def test_roi_excludes_pixels_outside_sample(self) -> None:
         self.config_path.write_text('{"light_roi":[0.1,0.2,1,1]}', encoding="utf-8")
         self.install_fake_cv2(FakeCV2([(True, FakeImage())]))
