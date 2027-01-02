@@ -265,6 +265,14 @@ class TrainVNTest(unittest.TestCase):
                 )
 
             yaml_text = Path(stats["yaml_path"]).read_text(encoding="utf-8")
+            records = json.loads(Path(stats["manifest_path"]).read_text(encoding="utf-8"))["records"]
+            groups = {
+                split: {(row["video_id"], row["frame_idx"]) for row in records if row["split"] == split}
+                for split in ("train", "val")
+            }
+            self.assertTrue(groups["train"])
+            self.assertTrue(groups["val"])
+            self.assertTrue(groups["train"].isdisjoint(groups["val"]))
             self.assertIn("0: person", yaml_text)
             self.assertIn("2: car", yaml_text)
             self.assertIn("3: motorcycle", yaml_text)

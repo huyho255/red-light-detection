@@ -350,18 +350,17 @@ def build_vn_dataset(
             samples.append((f"{stem}_aug", aug_img, aug_dets, vid, frame_idx))
 
     total_images = len(samples)
-    if total_images >= 2:
-        val_count = max(1, int(round(total_images * 0.2)))
-        val_count = min(val_count, total_images - 1)
-    else:
-        val_count = 0
-    val_indices = set(range(total_images - val_count, total_images))
+    source_frames = list(dict.fromkeys((vid, index) for _, _, _, vid, index in samples))
+    if len(source_frames) < 2:
+        raise ValueError("Need at least two distinct source frames for train and validation.")
+    val_count = max(1, round(len(source_frames) * 0.2))
+    validation_frames = set(source_frames[-val_count:])
 
     records: list[dict[str, Any]] = []
     train_images = 0
     val_images = 0
-    for idx, (stem, img_bgr, dets, vid, frame_idx) in enumerate(samples):
-        split = "val" if idx in val_indices else "train"
+    for stem, img_bgr, dets, vid, frame_idx in samples:
+        split = "val" if (vid, frame_idx) in validation_frames else "train"
         if split == "val":
             val_images += 1
         else:
