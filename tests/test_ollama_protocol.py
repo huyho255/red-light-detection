@@ -26,3 +26,9 @@ class OllamaTests(unittest.TestCase):
         self.read()
         message, = self.payload()["messages"]
         self.assertEqual([b64decode(item) for item in message["images"]], [b"before", b"after"])
+
+    def test_reverse_proxy_prefix_survives_chat_url_construction(self) -> None:
+        self.read("https://localhost/proxy/")
+        request = self.send.call_args.args[0]
+        self.assertEqual(request.full_url, "https://localhost/proxy/api/chat")
+        self.assertEqual(request.get_header("Content-type"), "application/json")
