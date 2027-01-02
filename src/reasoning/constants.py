@@ -1,4 +1,5 @@
 import re
+from typing import Final
 
 VERDICT_CANDIDATE = "candidate"
 VERDICT_CLEAR = "clear"
@@ -35,13 +36,13 @@ CONTEXT_VALUES: tuple[str, ...] = (
     "uncertain",
 )
 RESPONSE_KEYS: frozenset[str] = frozenset({"context", "reason"})
-MAX_REASON_CHARS = 300
+MAX_REASON_CHARS: Final = 300
 CODE_FENCE_PATTERN = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL | re.IGNORECASE)
 
-MIN_EVIDENCE_IMAGES = 1
-MAX_EVIDENCE_IMAGES = 5
+MIN_EVIDENCE_IMAGES: Final = 1
+MAX_EVIDENCE_IMAGES: Final = 5
 MARK_COLOR: tuple[int, int, int] = (255, 0, 0)
-MARK_WIDTH = 3
+MARK_WIDTH: Final = 3
 
 DEFAULT_USE_GEMMA = False
 DEFAULT_MODEL_ID = "google/gemma-4-E2B-it"
