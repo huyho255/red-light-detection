@@ -48,6 +48,7 @@ class TrafficLight:
         self.reset()
 
     def reset(self):
+        self.dark = False
         self.conflict = False
         self.raw = "unknown"
         self.last_stable = "unknown"

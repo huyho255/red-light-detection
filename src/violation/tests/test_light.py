@@ -102,3 +102,11 @@ class ColorTest(unittest.TestCase):
         self.assertFalse(light.dark)
         image.reshape(-1, 3)[6] = 0
         self.assertEqual(light.read(image), "unknown")
+
+    def test_reset_clears_dark_frame_diagnostic(self) -> None:
+        light = TrafficLight(CONFIG)
+        light.read(frame(color=(0, 0, 0)).image)
+        self.assertTrue(light.dark)
+        light.reset()
+        self.assertFalse(light.dark)
+        self.assertEqual(light.source, "unknown")
