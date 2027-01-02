@@ -53,16 +53,20 @@ def _open_rgb_image(path_text: str) -> Any:
         ) from error
 
 
+def _clamp(value: float, low: int, high: int) -> int:
+    return max(low, min(high, int(round(value))))
+
+
 def _mark_vehicle(image: Any, bbox: Bbox) -> Any:
     from PIL import ImageDraw
 
     if not all(math.isfinite(value) for value in bbox):
         raise EvidenceImageError(f"evidence bbox is not finite: {bbox}")
     width, height = image.size
-    left = max(0, min(width - 1, int(round(bbox[0]))))
-    top = max(0, min(height - 1, int(round(bbox[1]))))
-    right = max(left, min(width - 1, int(round(bbox[2]))))
-    bottom = max(top, min(height - 1, int(round(bbox[3]))))
+    left = _clamp(bbox[0], 0, width - 1)
+    top = _clamp(bbox[1], 0, height - 1)
+    right = _clamp(bbox[2], left, width - 1)
+    bottom = _clamp(bbox[3], top, height - 1)
     drawer = ImageDraw.Draw(image)
     drawer.rectangle((left, top, right, bottom), outline=MARK_COLOR, width=MARK_WIDTH)
     return image
