@@ -40,12 +40,19 @@ class KinematicTrackerBridge:
         self.memory.reset()
 
     def update(self, frame_idx, active_tracks, unconfirmed_dets, width, height, image=None):
-        self.prev_unconf = [p for p in self.prev_unconf if 0 < frame_idx - p[3] <= 2]
+        active_ids = {
+            resolve_alias(self.id_alias, tr.track_id) for tr in active_tracks
+        }
+        self.prev_unconf = [
+            p for p in self.prev_unconf
+            if 0 < frame_idx - p[3] <= 2
+            and resolve_alias(self.id_alias, p[0]) not in active_ids
+        ]
 
         linked_unconf = []
         clean_unconf = []
         for bt_id, cat, bbox, sc in sorted(unconfirmed_dets, key=lambda x: x[3], reverse=True):
-            if sc < 0.42:
+            if sc < 0.42 or resolve_alias(self.id_alias, bt_id) in active_ids:
                 continue
             if any(box_iou(bbox, t.bbox)[0] >= 0.28 or box_iou(bbox, t.bbox)[1] >= 0.60 for t in active_tracks):
                 continue

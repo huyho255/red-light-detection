@@ -51,6 +51,28 @@ class TrackingTest(unittest.TestCase):
             self.assertFalse(run((0, 3, value)))
             self.assertFalse(run((value, 3, 0.8)))
 
+    def test_confirmed_id_is_not_reused_for_new_tentative_track(self) -> None:
+        bridge = KinematicTrackerBridge()
+        start_box = (10., 10., 30., 30.)
+        confirmed = Track(10, "car", (70., 10., 90., 30.), .75)
+        nearby_new_car = Track(11, "car", start_box, .85)
+        bridge.update(0, [], [(10, "car", start_box, .8)], 100, 100)
+        actual = bridge.update(1, [confirmed], [
+            (11, "car", start_box, .85)
+        ], 100, 100)
+        self.assertEqual(actual, [confirmed, nearby_new_car])
+        self.assertNotIn(11, bridge.id_alias)
+
+    def test_tentative_alias_does_not_replace_confirmed_box(self) -> None:
+        bridge = KinematicTrackerBridge()
+        old_box = (10., 10., 30., 30.)
+        bridge.id_alias[11] = 10
+        confirmed = Track(10, "car", (70., 10., 90., 30.), .75)
+        actual = bridge.update(
+            1, [confirmed], [(11, "car", old_box, .85)], 100, 100
+        )
+        self.assertEqual(actual, [confirmed])
+
     def test_kinematic_bridge_and_ghost_suppression(self):
         bridge = KinematicTrackerBridge()
         # Khung 0: phát hiện chưa xác nhận với độ tin cậy cao ở camera FPS thấp
