@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if (( $# > 1 )) || [[ $# == 1 && ${1:-} != full ]]; then
+  echo "Usage: bash scripts/check.sh [full]" >&2
+  exit 2
+fi
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 export PYTHONDONTWRITEBYTECODE=1
 if [[ ${1:-} == full ]]; then
