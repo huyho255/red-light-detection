@@ -31,7 +31,7 @@ def read_signal(
     endpoint = urlsplit(host)
     if (
         endpoint.scheme not in ("http", "https") or not endpoint.hostname
-        or endpoint.query or endpoint.fragment
+        or endpoint.query or endpoint.fragment or endpoint.port == 0
     ):
         raise ValueError("invalid Ollama host")
     prompt = (

@@ -73,3 +73,9 @@ class OllamaTests(unittest.TestCase):
         self.response.read.return_value = b'{"message":{},"message":{}}'
         with self.assertRaisesRegex(RuntimeError, "duplicate"):
             read_signal("http://localhost", "gemma", b"a", b"b", 1)
+
+    def test_invalid_ollama_port_before_upload(self) -> None:
+        for port in ("abc", "70000", "-1"):
+            with self.assertRaises(ValueError):
+                self.read("http://localhost:" + port)
+        self.send.assert_not_called()
