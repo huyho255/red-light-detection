@@ -63,7 +63,7 @@ class CrossingTracker:
             self.approaches[track] = sample
         elif distance < -self.stop_line.margin:
             before = self.approaches.pop(track, None)
-            if before is not None:
+            if before is not None and 0 < frame - before.frame <= self.max_gap:
                 fraction = self.stop_line.crossing_fraction(before, sample)
                 if fraction is not None:
                     return before, fraction

@@ -30,3 +30,7 @@ class CrossingTests(unittest.TestCase):
         self.tracker.expire(4)
         self.assertIsNone(self.tracker.observe(1, 4, (40, 40)))
         self.assertIsNotNone(self.tracker.observe(2, 4, (60, 40)))
+
+    def test_observe_rejects_stale_pair_without_bulk_cleanup(self) -> None:
+        self.tracker.observe(1, 0, (40, 60))
+        self.assertIsNone(self.tracker.observe(1, 4, (40, 40)))
