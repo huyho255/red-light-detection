@@ -312,8 +312,13 @@ def _save_evidence(session: VideoSession, shot: EvidenceShot) -> Path:
     annotated = shot.image.copy()
     _draw_box(session, annotated, shot.track)
     cv2 = session.runtime.resources.cv2
-    if not cv2.imwrite(str(image_path), annotated):
-        raise OSError(f"_save_evidence: cannot write {image_path}")
+    temporary_path = image_path.with_suffix(".tmp.jpg")
+    try:
+        if not cv2.imwrite(str(temporary_path), annotated):
+            raise OSError(f"_save_evidence: cannot write {image_path}")
+        temporary_path.replace(image_path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
     return image_path
 
 

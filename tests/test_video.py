@@ -365,6 +365,34 @@ class VideoRunnerTests(unittest.TestCase):
         self.assertEqual(modules.reviewer.evidence, [])
         self.assertEqual(len(self.fake_cv2.writer.frames), 2)
 
+    def test_failed_evidence_encode_keeps_only_completed_photos(self) -> None:
+        for should_raise in (False, True):
+            with self.subTest(encoder_exception=should_raise):
+                self.output_path = self.root / f"failed-evidence-{should_raise}"
+                frames = [(True, FakeImage()) for _ in range(2)]
+                self.install_fake_cv2(FakeCV2(frames))
+                modules = self.make_modules({i: [TRACKS[0]] for i in range(2)})
+                original_write = self.fake_cv2.imwrite
+
+                def broken_write(path: str, image: FakeImage) -> bool:
+                    if "_crossing" in path:
+                        Path(path).write_bytes(b"truncated")
+                        if should_raise:
+                            raise RuntimeError("encoder failed")
+                        return False
+                    return original_write(path, image)
+
+                with (
+                    patch("src.integration.video.load_modules", return_value=modules),
+                    patch.object(self.fake_cv2, "imwrite", side_effect=broken_write),
+                    self.assertRaises((OSError, RuntimeError)),
+                ):
+                    run_video(self.make_options())
+                completed, = (self.output_path / "evidence").iterdir()
+                self.assertTrue(completed.name.endswith("_before.jpg"))
+                self.assertEqual(completed.read_bytes(), b"evidence")
+                self.assertEqual(modules.reviewer.evidence, [])
+
     def test_clip_ending_after_crossing_reviews_available_images(self) -> None:
         self.install_fake_cv2(FakeCV2([(True, FakeImage()), (True, FakeImage())]))
         modules = self.make_modules({0: [], 1: [TRACKS[0]]})
