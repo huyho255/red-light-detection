@@ -21,3 +21,12 @@ class CameraTests(unittest.TestCase):
         self.path.write_text('{"stop_line": null,' + text.split("{", 1)[1], encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "duplicate camera"):
             Camera.load(self.path)
+
+    def test_oversized_gap(self) -> None:
+        import json
+
+        data = json.loads(self.example.read_text(encoding="utf-8"))
+        data["max_gap_seconds"] = 10 ** 400
+        self.path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "max_gap_seconds"):
+            Camera.load(self.path)

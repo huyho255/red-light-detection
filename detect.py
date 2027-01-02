@@ -56,7 +56,7 @@ class Camera:
         gap = data.get("max_gap_seconds", 0.35)
         if type(margin) not in (int, float) or not 0 < margin < 1:
             raise ValueError("line_margin must be between 0 and 1")
-        if type(gap) not in (int, float) or not isfinite(gap) or gap <= 0:
+        if type(gap) not in (int, float) or not 0 < gap <= sys.float_info.max:
             raise ValueError("max_gap_seconds must be positive and finite")
         StopLine(start, end, approach, margin)
         return cls(start, end, approach, signal, margin, gap)
