@@ -43,3 +43,8 @@ class EvidenceTests(unittest.TestCase):
         for color in ("red", "green", "unknown"):
             self.read.return_value = {"before": "unknown", "after": color}
             self.assertEqual(self.record()["status"], "uncertain")
+
+    def test_stable_yellow_and_green_are_non_red(self) -> None:
+        for color in ("yellow", "green"):
+            self.read.return_value = {"before": color, "after": color}
+            self.assertEqual(self.record()["status"], "non_red")
