@@ -3,6 +3,7 @@
 from base64 import b64encode
 from http.client import HTTPException
 import json
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 COLORS = ("red", "yellow", "green", "unknown")
@@ -27,6 +28,12 @@ def _unique_fields(pairs: list[tuple[str, str]]) -> dict[str, str]:
 def read_signal(
     host: str, model: str, before: bytes, after: bytes, timeout: float
 ) -> dict[str, str]:
+    endpoint = urlsplit(host)
+    if (
+        endpoint.scheme not in ("http", "https") or not endpoint.hostname
+        or endpoint.query or endpoint.fragment
+    ):
+        raise ValueError("invalid Ollama host")
     prompt = (
         "The two images are chronological crops of one traffic signal. "
         "Read the illuminated vehicle signal in each image independently. "

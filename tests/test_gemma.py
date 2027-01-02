@@ -40,3 +40,10 @@ class SignalTests(unittest.TestCase):
             request.return_value.__enter__.return_value.read.return_value = json.dumps(reply)
             with self.assertRaisesRegex(RuntimeError, "incomplete"):
                 read_signal("http://localhost", "gemma", b"a", b"b", 1)
+
+    def test_invalid_endpoint_is_rejected_before_sending_images(self) -> None:
+        with patch("gemma.urlopen") as request:
+            for host in ("file:///tmp", "http://", "http://localhost?x=1"):
+                with self.assertRaisesRegex(ValueError, "Ollama host"):
+                    read_signal(host, "gemma", b"a", b"b", 1)
+            request.assert_not_called()
