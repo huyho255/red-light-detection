@@ -79,7 +79,11 @@ def draw_camera(cv2, frame, camera: Camera) -> None:
 
 
 def write_image(cv2, path: Path, frame) -> None:
-    if not cv2.imwrite(str(path), frame):
+    try:
+        written = cv2.imwrite(str(path), frame)
+    except cv2.error as exc:
+        raise OSError(f"could not encode image: {path}") from exc
+    if not written:
         raise OSError(f"could not write image: {path}")
 
 

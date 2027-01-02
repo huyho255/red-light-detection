@@ -30,3 +30,13 @@ class CameraTests(unittest.TestCase):
         self.path.write_text(json.dumps(data), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "max_gap_seconds"):
             Camera.load(self.path)
+
+    def test_preview_without_encoder(self) -> None:
+        import cv2
+        import numpy as np
+
+        from detect import write_image
+
+        target = self.path.with_suffix(".invalid")
+        with self.assertRaisesRegex(OSError, "camera.invalid"):
+            write_image(cv2, target, np.zeros((3, 3, 3), dtype=np.uint8))
