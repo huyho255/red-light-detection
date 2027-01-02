@@ -1,0 +1,25 @@
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from detect import Camera
+
+
+class CalibrationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "camera.json"
+        self.config = {
+            "stop_line": [[0.1, 0.5], [0.9, 0.5]],
+            "approach_point": [0.4, 0.8],
+            "signal_roi": [0.11, 0.13, 0.87, 0.91],
+        }
+
+    def load(self, **settings: object) -> Camera:
+        self.path.write_text(json.dumps({**self.config, **settings}), encoding="utf-8")
+        return Camera.load(self.path)
+
+    def test_fractional_roi_covers_each_intersected_pixel(self) -> None:
+        self.assertEqual(self.load().signal_bounds(10, 20), (1, 2, 9, 19))
