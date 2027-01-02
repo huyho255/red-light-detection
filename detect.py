@@ -3,6 +3,7 @@
 import argparse
 from dataclasses import dataclass
 import json
+from decimal import Decimal
 from math import ceil, floor, isfinite
 from pathlib import Path
 import sys
@@ -62,8 +63,14 @@ class Camera:
         return cls(start, end, approach, signal, margin, gap)
 
     def signal_bounds(self, width: int, height: int) -> tuple[int, int, int, int]:
+        if width <= 0 or height <= 0:
+            raise ValueError("expected positive image dimensions")
         x1, y1, x2, y2 = self.signal
-        return floor(x1 * width), floor(y1 * height), ceil(x2 * width), ceil(y2 * height)
+        # Decimal ROI boundaries such as 0.29 * 100 can land just below an integer.
+        return (
+            floor(Decimal(str(x1)) * width), floor(Decimal(str(y1)) * height),
+            ceil(Decimal(str(x2)) * width), ceil(Decimal(str(y2)) * height),
+        )
 
 
 def draw_camera(cv2, frame, camera: Camera) -> None:
@@ -132,15 +139,18 @@ def analyze(cv2, capture, first_frame, camera, args) -> dict[str, int]:
     fps = capture.get(cv2.CAP_PROP_FPS)
     if not isfinite(fps) or fps <= 0:
         raise ValueError("could not determine video frame rate")
+    frame_gap = camera.max_gap_seconds * fps
+    if not isfinite(frame_gap):
+        raise ValueError("max_gap_seconds exceeds the video frame range")
+    max_gap = floor(frame_gap)
+    if max_gap < 1:
+        raise ValueError("max_gap_seconds must cover at least one video frame")
     model = YOLO(args.weights)
     classes = [key for key, name in model.names.items() if name in VEHICLES]
     if not classes:
         raise ValueError("YOLO weights must include at least one supported vehicle class")
 
     stop_line = StopLine(camera.start, camera.end, camera.approach, camera.margin)
-    max_gap = floor(camera.max_gap_seconds * fps)
-    if max_gap < 1:
-        raise ValueError("max_gap_seconds must cover at least one video frame")
     tracker = CrossingTracker(stop_line, max_gap)
     args.output.mkdir(parents=True, exist_ok=False)
     counts = dict.fromkeys(("red_light_candidate", "non_red", "uncertain", "inference_error"), 0)

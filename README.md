@@ -1,7 +1,7 @@
 # Red Light Detection • T06
 
 Phát hiện các trường hợp nghi vượt đèn đỏ từ video camera giao thông cố định.
-Để chạy thử với video, dùng `detect.py` theo hướng dẫn bên dưới.
+Để chạy pipeline T06, dùng `main.py`; `detect.py` là bản thử độc lập với Ollama.
 
 ## Cấu trúc dự án
 
@@ -10,18 +10,38 @@ Nhánh `main` tổng hợp các module dùng chung kiểu dữ liệu trong
 
 | Thư mục | Chức năng | Trạng thái trên `main` |
 | --- | --- | --- |
-| `src/detection/` | Phát hiện và theo dõi phương tiện | Chờ ghép từ `feat/module-1` |
+| `src/detection/` | Phát hiện và theo dõi phương tiện | Đã tích hợp |
 | `src/violation/` | Đọc màu đèn và xác định xe qua vạch | Đã tích hợp |
-| `src/reasoning/` | Đánh giá sự kiện bằng quy tắc và Gemma | Chờ ghép từ `feat/module-3` |
-| `src/integration/` | Chuyển dữ liệu giữa các module | Đã có luồng xử lý khung hình |
+| `src/reasoning/` | Đánh giá sự kiện bằng quy tắc và Gemma | Đã tích hợp |
+| `src/integration/` | Chuyển dữ liệu giữa các module và chạy MP4 | Đã tích hợp |
 
 ## Kiểm thử
 
 Sau khi cài `requirements.txt`, chạy `bash scripts/check.sh` từ thư mục gốc.
-Khi đã ghép đủ ba module, chạy `bash scripts/check.sh full` để kiểm tra thêm
+Chạy `bash scripts/check.sh full` để kiểm tra thêm
 luồng xử lý từ phát hiện xe đến kết luận sự kiện. Bài kiểm tra này mô phỏng
 đầu ra YOLO. Các thư viện để chạy Gemma qua Transformers nằm trong
 `requirements-gemma.txt`.
+
+## Chạy pipeline T06 trên video
+
+CLI này dùng `Detector`, `Monitor` và `Reviewer` của các module 1–3. Chạy trên
+nhánh `main` bằng lệnh sau.
+
+```bash
+python main.py --video traffic.mp4 --config configs/config.json --output runs/intersection-01
+```
+
+`--output` là thư mục mới hoặc thư mục rỗng. Ứng dụng ghi video đã chú thích
+`annotated.mp4`, CSV UTF-8 `events.csv` và ảnh bằng chứng trong `evidence/`.
+Mỗi hàng CSV gắn với một sự kiện; ảnh bằng chứng theo thứ tự trước, tại và sau
+vạch khi các khung hình đó có sẵn. Nếu clip kết thúc hoặc xe không còn được
+theo dõi, ứng dụng vẫn đánh giá sự kiện với các ảnh hiện có.
+
+Thêm `--use-gemma` để bật Gemma cho reviewer; nếu bỏ cờ này, CLI tắt Gemma.
+Timestamp trong CSV tính bằng mili giây từ chỉ số khung hình và FPS của video.
+Video đầu ra giữ khoảng trống thời gian khi OpenCV bỏ lỡ một khung hình bằng
+cách lặp lại khung hình đã ghi gần nhất nếu còn đọc được các khung hình tiếp theo.
 
 ## Bản thử nghiệm độc lập với Ollama
 
