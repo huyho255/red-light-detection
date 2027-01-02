@@ -39,6 +39,8 @@ class FakeCapture:
         self.fps = fps
         self.opened = opened
         self.released = False
+        self.position = 0
+        self.advance_on_failure = True
 
     def isOpened(self) -> bool:
         return self.opened
@@ -49,11 +51,15 @@ class FakeCapture:
             FakeCV2.CAP_PROP_FRAME_WIDTH: FRAME_SIZE[1],
             FakeCV2.CAP_PROP_FRAME_HEIGHT: FRAME_SIZE[0],
             FakeCV2.CAP_PROP_FRAME_COUNT: self.frame_count,
+            FakeCV2.CAP_PROP_POS_FRAMES: self.position,
         }[property_id]
 
     def read(self) -> tuple[bool, FakeImage | None]:
         if self.frames:
-            return self.frames.pop(0)
+            is_read, image = self.frames.pop(0)
+            if is_read or self.advance_on_failure:
+                self.position += 1
+            return is_read, image
         return False, None
 
     def release(self) -> None:
@@ -81,6 +87,7 @@ class FakeCV2:
     CAP_PROP_FRAME_WIDTH = 2
     CAP_PROP_FRAME_HEIGHT = 3
     CAP_PROP_FRAME_COUNT = 4
+    CAP_PROP_POS_FRAMES = 5
     FONT_HERSHEY_SIMPLEX = 0
     error = RuntimeError
 
@@ -398,6 +405,35 @@ class VideoRunnerTests(unittest.TestCase):
         self.assertNotEqual(first_video_id, second_config["video_id"])
         self.assertFalse(module_runs[0].reviewer.evidence)
         self.assertTrue(second_config["use_gemma"])
+
+    def test_retry_without_decoder_advance_does_not_add_phantom_frame(self) -> None:
+        frames = [(True, FakeImage()), (False, None), (True, FakeImage())]
+        self.install_fake_cv2(FakeCV2(frames))
+        self.fake_cv2.capture.advance_on_failure = False
+        modules = self.make_modules()
+        with patch("src.integration.video.load_modules", return_value=modules):
+            run_video(self.make_options())
+        self.assertEqual([frame.index for frame in modules.detector.frames], [0, 1])
+        self.assertEqual([frame.time_ms for frame in modules.detector.frames], [0, 40])
+        self.assertEqual(len(self.fake_cv2.writer.frames), 2)
+
+    def test_unavailable_decoder_position_retains_gap_fallback(self) -> None:
+        frames = [(True, FakeImage()), (False, None), (True, FakeImage())]
+        self.install_fake_cv2(FakeCV2(frames))
+        self.fake_cv2.capture.advance_on_failure = False
+        capture = self.fake_cv2.capture
+        read_property = capture.get
+        modules = self.make_modules()
+        with (
+            patch("src.integration.video.load_modules", return_value=modules),
+            patch.object(
+                capture, "get",
+                side_effect=lambda prop: 0.0 if prop == FakeCV2.CAP_PROP_POS_FRAMES else read_property(prop),
+            ),
+        ):
+            run_video(self.make_options())
+        self.assertEqual([frame.index for frame in modules.detector.frames], [0, 2])
+        self.assertEqual(len(self.fake_cv2.writer.frames), 3)
 
     def test_no_after_photo_across_decode_gap(self) -> None:
         frames = [(True, FakeImage()), (True, FakeImage()), (False, None), (True, FakeImage())]

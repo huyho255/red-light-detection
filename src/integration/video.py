@@ -209,7 +209,8 @@ def _read_frame(session: VideoSession) -> Any | None:
     while session.failed_reads < MAX_CONSECUTIVE_READ_FAILURES:
         is_read, image = capture.read()
         if is_read and image is not None:
-            session.recovered_reads = session.failed_reads
+            session.recovered_reads = _recovered_gap(session)
+            session.frame_index -= session.failed_reads - session.recovered_reads
             if session.recovered_reads:
                 LOGGER.warning("skipped %s unreadable video frame(s)", session.recovered_reads)
             session.failed_reads = 0
@@ -224,6 +225,19 @@ def _read_frame(session: VideoSession) -> Any | None:
             session.runtime.resources.frame_count,
         )
     return None
+
+
+def _recovered_gap(session: VideoSession) -> int:
+    failures = session.failed_reads
+    if not failures:
+        return 0
+    resources = session.runtime.resources
+    position = float(resources.capture.get(resources.cv2.CAP_PROP_POS_FRAMES))
+    first_expected = session.frame_index - failures
+    # A failed read may retry the same frame without consuming it.
+    if position.is_integer() and first_expected <= position - 1 <= session.frame_index:
+        return int(position) - 1 - first_expected
+    return failures
 
 
 def _write_recovered_frames(session: VideoSession, current: Any) -> None:
