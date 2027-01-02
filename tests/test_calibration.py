@@ -36,3 +36,8 @@ class CalibrationTests(unittest.TestCase):
     def test_approach_point_must_be_outside_dead_band(self) -> None:
         with self.assertRaisesRegex(ValueError, "approach_point"):
             self.load(approach_point=[0.5, 0.51], line_margin=0.03)
+
+    def test_non_numeric_and_out_of_view_coordinates_are_rejected(self) -> None:
+        for value in (True, "0.2", None, -0.1, 1.01):
+            with self.assertRaisesRegex(ValueError, "stop_line"):
+                self.load(stop_line=[[value, 0.5], [0.9, 0.5]])
