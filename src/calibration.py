@@ -123,29 +123,24 @@ class Calibrate(QDialog):
             vertical_lamps=self.vertical.isChecked(),
             use_gemma=False,
         )
-        cfg.update(self.tuning)
         if self.close_up.isChecked():
             side = self.cabs.isChecked()
             cfg.update(approach_mode=True, side_view=side, merge_classes=not side,
                        tracker="configs/approach.yaml", conf=0.07, max_gap=5,
                        imgsz=832 if pts[1][0] - pts[0][0] >= 0.4 else 768)
+        cfg.update(self.tuning)
         return cfg
 
     def load(self):
         path, _ = QFileDialog.getOpenFileName(self, "Nạp hình học camera", "configs", "JSON (*.json)")
         if path:
             try:
-                from .violation import Monitor
+                from .calibration_profile import camera_profile
 
-                cfg = json.loads(Path(path).read_text(encoding="utf8"))
-                Monitor(cfg)
-                # Chỉ nạp tham số máy quay, giữ trọng số cục bộ.
-                cuts = cfg.get("scene_breaks", [])
-                if not isinstance(cuts, list) or not all(type(i) is int and i >= 0 for i in cuts):
-                    raise ValueError("invalid scene breaks")
+                cfg = camera_profile(json.loads(Path(path).read_text(encoding="utf-8-sig")))
                 self.tuning = {
                     k: cfg[k]
-                    for k in ("min_s", "min_v", "min_ratio", "margin", "max_gap", "pwm_hold", "scene_breaks")
+                    for k in ("min_s", "min_v", "min_ratio", "margin", "max_gap", "pwm_hold", "scene_breaks", "motion_guard")
                     if k in cfg
                 }
                 self.cabs.setChecked(bool(cfg.get("side_view", False)))
