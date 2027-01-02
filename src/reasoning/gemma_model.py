@@ -21,6 +21,8 @@ class EvidenceImageError(ValueError):
 
 @dataclass(frozen=True)
 class GemmaSettings:
+    """Runtime options for local Gemma inference."""
+
     model_id: str
     device: str
     max_new_tokens: int
@@ -81,6 +83,8 @@ def _build_messages(images: list[Any]) -> list[dict[str, Any]]:
 
 
 class GemmaModel:
+    """Load Gemma on first use and generate one reply per event."""
+
     def __init__(self, settings: GemmaSettings) -> None:
         self._settings = settings
         self._backend: tuple[Any, Any] | None = None
