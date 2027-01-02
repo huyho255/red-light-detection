@@ -41,4 +41,6 @@ def review_crossing(crossing: Crossing, modules: Modules) -> Decision:
     decision = modules.reviewer.evaluate(Evidence(crossing))
     if decision.event_id != crossing.event_id:
         raise ValueError(f"review_crossing: unexpected id {decision.event_id!r}")
+    if decision.verdict not in ("candidate", "clear", "review"):
+        raise ValueError(f"unexpected verdict: {decision.verdict!r}")
     return decision

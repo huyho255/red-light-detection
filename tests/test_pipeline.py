@@ -52,3 +52,10 @@ class PipelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             analyze_frames([self.frame], self.modules)
         self.modules.reviewer.evaluate.assert_called_once()
+
+    def test_unsupported_verdict(self) -> None:
+        self.modules.reviewer.evaluate.return_value = Decision(
+            self.event.event_id, "unknown", "unavailable", False
+        )
+        with self.assertRaisesRegex(ValueError, "verdict"):
+            analyze_frames([self.frame], self.modules)
