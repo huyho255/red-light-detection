@@ -197,6 +197,8 @@ def _process_frames(session: VideoSession) -> None:
             {track.track_id: track for track in result.tracks},
         )
         session.frame_index += 1
+    if session.previous_frame is None:
+        raise OSError("no decodable video frames")
     _finish_pending(session)
 
 

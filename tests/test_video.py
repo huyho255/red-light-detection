@@ -315,6 +315,13 @@ class VideoRunnerTests(unittest.TestCase):
         self.assertEqual(len(evidence.images), 2)
         self.assertTrue(evidence.images[-1].endswith("_crossing.jpg"))
 
+    def test_empty_stream_fails_and_releases_handles(self) -> None:
+        with patch("src.integration.video.load_modules", return_value=self.make_modules()):
+            with self.assertRaisesRegex(OSError, "decodable"):
+                run_video(self.make_options())
+        self.assertTrue(self.fake_cv2.capture.released)
+        self.assertTrue(self.fake_cv2.writer.released)
+
 
 if __name__ == "__main__":
     unittest.main()
