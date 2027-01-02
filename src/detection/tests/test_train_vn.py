@@ -58,6 +58,17 @@ class TrainVNTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             xyxy_to_yolo((10, 10, 20, 20), 100, -5)
 
+    def test_yolo_labels_reject_nonfinite_geometry(self) -> None:
+        for invalid in (float("nan"), float("inf"), -float("inf")):
+            for coordinate in range(4):
+                box = [1., 2., 10., 12.]
+                box[coordinate] = invalid
+                with self.subTest(box=box), self.assertRaises(ValueError):
+                    xyxy_to_yolo(box, 20, 20)
+            for dimensions in ((invalid, 20), (20, invalid)):
+                with self.subTest(size=dimensions), self.assertRaises(ValueError):
+                    xyxy_to_yolo([1., 2., 10., 12.], *dimensions)
+
     def test_augment_vn_traffic_preserves_input_and_dims(self):
         img = np.full((120, 160, 3), 128, dtype=np.uint8)
         original = img.copy()

@@ -1,4 +1,5 @@
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +53,8 @@ def xyxy_to_yolo(
         or isinstance(height, bool)
         or not isinstance(width, (int, float))
         or not isinstance(height, (int, float))
+        or not math.isfinite(width)
+        or not math.isfinite(height)
         or width <= 0
         or height <= 0
     ):
@@ -61,6 +64,8 @@ def xyxy_to_yolo(
         raise ValueError("bbox must contain 4 coordinates (x1, y1, x2, y2).")
 
     x1, y1, x2, y2 = (float(v) for v in bbox)
+    if not all(math.isfinite(value) for value in (x1, y1, x2, y2)):
+        raise ValueError("bbox coordinates must be finite.")
     w_img = float(width)
     h_img = float(height)
 
