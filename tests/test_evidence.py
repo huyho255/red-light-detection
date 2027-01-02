@@ -38,3 +38,8 @@ class EvidenceTests(unittest.TestCase):
         for before, after in [("green", "red"), ("red", "yellow"), ("yellow", "green")]:
             self.read.return_value = {"before": before, "after": after}
             self.assertEqual(self.record()["status"], "uncertain")
+
+    def test_unreadable_crops_never_clear_a_vehicle(self) -> None:
+        for color in ("red", "green", "unknown"):
+            self.read.return_value = {"before": "unknown", "after": color}
+            self.assertEqual(self.record()["status"], "uncertain")
