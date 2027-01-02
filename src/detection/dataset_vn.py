@@ -326,6 +326,8 @@ def build_vn_dataset(
 
     src_dir = Path(video_dir)
     dst_dir = Path(out_dir)
+    if dst_dir.exists() and (not dst_dir.is_dir() or any(dst_dir.iterdir())):
+        raise ValueError(f"Dataset output must be an empty directory: {dst_dir}")
     for split in ("train", "val"):
         (dst_dir / "images" / split).mkdir(parents=True, exist_ok=True)
         (dst_dir / "labels" / split).mkdir(parents=True, exist_ok=True)

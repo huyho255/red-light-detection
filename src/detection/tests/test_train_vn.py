@@ -114,6 +114,28 @@ class TrainVNTest(unittest.TestCase):
         self.assertIsNot(aug_dets, dets)
         self.assertFalse(np.array_equal(aug_img, img))
 
+    def test_dataset_rebuild_rejects_stale_training_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out_dir = root / "out_dataset"
+            stale = out_dir / "images" / "train" / "VN02_f000002_orig.jpg"
+            stale.parent.mkdir(parents=True)
+            stale.write_bytes(b"old-image")
+            windows_path = root / "windows.json"
+            windows_path.write_text("{}", encoding="utf-8")
+            (root / "VN02.mp4").touch()
+            teacher = Mock(names={0: "car"})
+            teacher.predict.return_value = []
+            frames = [(idx, np.zeros((16, 16, 3), np.uint8)) for idx in (0, 2)]
+            with (
+                patch("src.detection.dataset_vn.load_teacher", return_value=teacher) as load,
+                patch("src.detection.dataset_vn._extract_allowed_frames", return_value=frames),
+                self.assertRaisesRegex(ValueError, "empty directory"),
+            ):
+                build_vn_dataset(root, out_dir, "teacher.pt", windows_path)
+            load.assert_not_called()
+            self.assertEqual(stale.read_bytes(), b"old-image")
+
     def test_build_vn_dataset_with_mock_teacher_and_video(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

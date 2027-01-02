@@ -50,7 +50,7 @@ Chạy kiểm thử toàn bộ repository (Module 1, Module 2, Module 3 và pipe
 
 ## 4. Huấn luyện (Fine-tune) YOLO26 trên dữ liệu xe giao thông Việt Nam
 
-Dữ liệu trích xuất, ảnh tăng cường và trọng số `.pt` đều lưu gọn trong `src/detection/.local/` (**Zero Data Leakage**: tự động chặn `KT01`, `KT02` và các khoảng chấm trong `data/windows.json`).
+Dữ liệu trích xuất, ảnh tăng cường và trọng số `.pt` đều lưu gọn trong `src/detection/.local/` (**Zero Data Leakage**: tự động chặn `KT01`, `KT02` và các khoảng chấm trong `data/windows.json`). Mỗi lần tạo dataset cần dùng thư mục `--out-dir` mới hoặc rỗng để không giữ lại ảnh/nhãn từ lần chạy trước.
 
 ### Cách A — Chạy trực tiếp trên CPU Windows (nhanh gọn để test)
 ```powershell
