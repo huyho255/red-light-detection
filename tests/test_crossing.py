@@ -35,6 +35,20 @@ class CrossingTests(unittest.TestCase):
         self.tracker.observe(1, 0, (40, 60))
         self.assertIsNone(self.tracker.observe(1, 4, (40, 40)))
 
+    def test_normalized_diagonal_endpoint_survives_roundoff(self) -> None:
+        endpoint = (0.73, 0.34)
+        line = StopLine((0.22, 0.66), endpoint, (0.73, 0.5), 0.005)
+        for track, x in enumerate((endpoint[0], endpoint[0] + 1e-6)):
+            with self.subTest(x=x):
+                tracker = CrossingTracker(line, 3)
+                tracker.observe(track, 0, (x, endpoint[1] + 0.01))
+                result = tracker.observe(track, 1, (x, endpoint[1] - 0.01))
+                if x == endpoint[0]:
+                    _, fraction = result
+                    self.assertAlmostEqual(fraction, 0.5)
+                else:
+                    self.assertIsNone(result)
+
     def test_diagonal_endpoint_is_inside(self) -> None:
         line = StopLine((0, 0), (1, 5), (0, 3), 0)
         tracker = CrossingTracker(line, 1)

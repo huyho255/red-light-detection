@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from math import hypot, isfinite
 
 Point = tuple[float, float]
+SEGMENT_RELATIVE_TOLERANCE = 1e-12
 
 
 @dataclass(frozen=True)
@@ -45,7 +46,10 @@ class StopLine:
         x = before.point[0] + fraction * (after.point[0] - before.point[0])
         y = before.point[1] + fraction * (after.point[1] - before.point[1])
         along = ((x - self.start[0]) * self.dx + (y - self.start[1]) * self.dy)
-        if 0 <= along <= self.dx * self.dx + self.dy * self.dy:
+        length_squared = self.dx * self.dx + self.dy * self.dy
+        # Interpolating a diagonal endpoint can round just outside the segment.
+        tolerance = length_squared * SEGMENT_RELATIVE_TOLERANCE
+        if -tolerance <= along <= length_squared + tolerance:
             return fraction
         return None
 
