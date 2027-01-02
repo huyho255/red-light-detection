@@ -36,7 +36,7 @@ CONTEXT_VALUES: tuple[str, ...] = (
 )
 RESPONSE_KEYS: frozenset[str] = frozenset({"context", "reason"})
 MAX_REASON_CHARS = 300
-CODE_FENCE_PATTERN = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
+CODE_FENCE_PATTERN = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL | re.IGNORECASE)
 
 MIN_EVIDENCE_IMAGES = 1
 MAX_EVIDENCE_IMAGES = 5
