@@ -76,7 +76,7 @@ def _validate_context_payload(payload: object) -> tuple[str, str]:
         raise ValueError(
             f"parse_context: reason must be a non-empty str, got {reason!r}"
         )
-    return context, reason.strip()[:MAX_REASON_CHARS]
+    return context, " ".join(reason.split())[:MAX_REASON_CHARS]
 
 
 def context_decision(crossing: Crossing, context: str, reason: str) -> Decision:
