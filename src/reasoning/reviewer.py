@@ -135,7 +135,9 @@ class Reviewer:
 
     def __init__(self, config: Config) -> None:
         self._is_gemma_enabled = read_use_gemma(config)
-        self._settings = read_gemma_settings(config)
+        # The shared detector device may use a numeric GPU index.
+        # Only validate the optional Gemma settings when Gemma is enabled.
+        self._settings = read_gemma_settings(config if self._is_gemma_enabled else {})
         self._model: GemmaModel | None = None
 
     def evaluate(self, evidence: Evidence) -> Decision:
