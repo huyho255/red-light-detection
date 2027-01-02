@@ -54,7 +54,10 @@ class KinematicTrackerBridge:
         for bt_id, cat, bbox, sc in sorted(unconfirmed_dets, key=lambda x: x[3], reverse=True):
             if sc < 0.42 or resolve_alias(self.id_alias, bt_id) in active_ids:
                 continue
-            if any(box_iou(bbox, t.bbox)[0] >= 0.28 or box_iou(bbox, t.bbox)[1] >= 0.60 for t in active_tracks):
+            if any(
+                iou >= 0.28 or containment >= 0.60
+                for iou, containment in (box_iou(bbox, t.bbox) for t in active_tracks)
+            ):
                 continue
             if any(box_iou(bbox, u[2])[0] >= 0.38 for u in clean_unconf):
                 continue

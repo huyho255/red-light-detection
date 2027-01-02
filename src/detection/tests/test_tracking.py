@@ -1,6 +1,7 @@
 import unittest
+from unittest.mock import patch
 from src.contracts import Track
-from src.detection.tracking import KinematicTrackerBridge, collect
+from src.detection.tracking import KinematicTrackerBridge, box_iou, collect
 from .fixtures import model, NAMES
 
 
@@ -50,6 +51,23 @@ class TrackingTest(unittest.TestCase):
         for value in [-1, 1.1, float("nan"), float("inf")]:
             self.assertFalse(run((0, 3, value)))
             self.assertFalse(run((value, 3, 0.8)))
+
+    def test_tentative_overlap_reuses_both_metrics(self) -> None:
+        active = Track(10, "car", (10., 10., 50., 50.), .9)
+        cases = [
+            ((70., 70., 90., 90.), [10, 11], 2),
+            ((12., 12., 22., 22.), [10], 1),
+            ((10., 10., 50., 50.), [10], 1),
+        ]
+        for bbox, expected_ids, expected_calls in cases:
+            with self.subTest(bbox=bbox), patch(
+                "src.detection.tracking.box_iou", wraps=box_iou
+            ) as overlap:
+                actual = KinematicTrackerBridge().update(
+                    0, [active], [(11, "car", bbox, .8)], 100, 100
+                )
+            self.assertEqual([tr.track_id for tr in actual], expected_ids)
+            self.assertEqual(overlap.call_count, expected_calls)
 
     def test_confirmed_id_is_not_reused_for_new_tentative_track(self) -> None:
         bridge = KinematicTrackerBridge()
