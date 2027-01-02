@@ -77,6 +77,10 @@ def _validate_context_payload(payload: object) -> tuple[str, str]:
         raise ValueError(
             f"parse_context: reason must be a non-empty str, got {reason!r}"
         )
+    try:
+        reason.encode("utf-8")
+    except UnicodeEncodeError as error:
+        raise ValueError("parse_context: reason is not valid Unicode") from error
     return context, " ".join(reason.split())[:MAX_REASON_CHARS]
 
 
@@ -98,6 +102,8 @@ def context_decision(crossing: Crossing, context: str, reason: str) -> Decision:
 
 def fallback_decision(crossing: Crossing, cause: str) -> Decision:
     """Ask for human review when the model is unavailable."""
+    # Filesystem errors may include undecodable path bytes represented as surrogates.
+    cause = cause.encode("utf-8", errors="backslashreplace").decode("utf-8")
     cause = " ".join(cause.split())[:MAX_REASON_CHARS]
     summary = (
         f"red signal; Gemma review unavailable ({cause}); needs human review"
