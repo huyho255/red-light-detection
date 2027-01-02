@@ -25,15 +25,20 @@ def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return fields
 
 
-def read_signal(
-    host: str, model: str, before: bytes, after: bytes, timeout: float
-) -> dict[str, str]:
+def ollama_chat_url(host: str) -> str:
     endpoint = urlsplit(host)
     if (
         endpoint.scheme not in ("http", "https") or not endpoint.hostname
         or endpoint.query or endpoint.fragment or endpoint.port == 0
     ):
         raise ValueError("invalid Ollama host")
+    return f"{host.rstrip('/')}/api/chat"
+
+
+def read_signal(
+    host: str, model: str, before: bytes, after: bytes, timeout: float
+) -> dict[str, str]:
+    url = ollama_chat_url(host)
     prompt = (
         "The two images are chronological crops of one traffic signal. "
         "Read the illuminated vehicle signal in each image independently. "
@@ -54,7 +59,7 @@ def read_signal(
         }],
     }
     request = Request(
-        f"{host.rstrip('/')}/api/chat",
+        url,
         data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json"},
     )

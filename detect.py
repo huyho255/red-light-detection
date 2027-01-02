@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 
 from crossing import CrossingTracker, Point, StopLine
-from gemma import read_signal
+from gemma import ollama_chat_url, read_signal
 
 VEHICLES = {"car", "motorcycle", "bus", "truck"}
 
@@ -228,13 +228,15 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        import cv2
-
         if not args.video.is_file():
             raise ValueError(f"video file does not exist: {args.video}")
         if not isfinite(args.timeout) or args.timeout <= 0:
             raise ValueError("--timeout must be positive and finite")
         camera = Camera.load(args.camera)
+        if args.output:
+            ollama_chat_url(args.ollama_host)
+        import cv2
+
         capture = cv2.VideoCapture(str(args.video))
         try:
             ok, first_frame = capture.read()
