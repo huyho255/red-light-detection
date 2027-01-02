@@ -24,3 +24,7 @@ class MonitorInputTests(unittest.TestCase):
         track = Track(1, "car", (np.uint8(150), 0, np.uint8(190), 8), 0.9)
         self.monitor.observe(Frame("demo", 0, 0, image), [track])
         self.assertAlmostEqual(self.monitor.line.states[1].x, 0.85)
+
+    def test_null_violation_section(self) -> None:
+        with self.assertRaisesRegex(ValueError, "violation"):
+            Monitor({"violation": None})

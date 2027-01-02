@@ -12,6 +12,8 @@ class Monitor:
         if not isinstance(config, dict):
             raise TypeError("expected config dictionary")
         cfg = config.get("violation", config)
+        if not isinstance(cfg, dict):
+            raise ValueError("violation must be a configuration object")
         cuts = cfg.get("scene_breaks", [])
         if not isinstance(cuts, list) or any(type(i) is not int or i < 0 for i in cuts):
             raise ValueError("invalid scene_breaks")
