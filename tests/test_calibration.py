@@ -57,3 +57,7 @@ class CalibrationTests(unittest.TestCase):
         for size in ((0, 100), (100, -1)):
             with self.assertRaises(ValueError):
                 self.load().signal_bounds(*size)
+
+    def test_pixel_boundary_roundoff_in_signal_crop(self) -> None:
+        camera = self.load(signal_roi=[0.29, 0.57, 0.55, 0.67])
+        self.assertEqual(camera.signal_bounds(100, 100), (29, 57, 55, 67))

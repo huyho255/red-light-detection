@@ -3,6 +3,7 @@
 import argparse
 from dataclasses import dataclass
 import json
+from decimal import Decimal
 from math import ceil, floor, isfinite
 from pathlib import Path
 import sys
@@ -65,7 +66,11 @@ class Camera:
         if width <= 0 or height <= 0:
             raise ValueError("expected positive image dimensions")
         x1, y1, x2, y2 = self.signal
-        return floor(x1 * width), floor(y1 * height), ceil(x2 * width), ceil(y2 * height)
+        # Decimal ROI boundaries such as 0.29 * 100 can land just below an integer.
+        return (
+            floor(Decimal(str(x1)) * width), floor(Decimal(str(y1)) * height),
+            ceil(Decimal(str(x2)) * width), ceil(Decimal(str(y2)) * height),
+        )
 
 
 def draw_camera(cv2, frame, camera: Camera) -> None:
