@@ -32,7 +32,7 @@ class Camera:
 
     @classmethod
     def load(cls, path: Path) -> "Camera":
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
         if not isinstance(data, dict):
             raise ValueError("camera config must be a JSON object")
         line = data.get("stop_line")
