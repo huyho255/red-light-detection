@@ -46,6 +46,15 @@ class PipelineTests(unittest.TestCase):
             analyze_frames([self.frame], self.modules)
         self.modules.reviewer.evaluate.assert_not_called()
 
+    def test_crossing_without_current_vehicle_never_reaches_reviewer(self) -> None:
+        self.modules.detector.detect.return_value = []
+        self.modules.reviewer.evaluate.return_value = Decision(
+            self.event.event_id, "candidate", "red", False
+        )
+        with self.assertRaisesRegex(ValueError, "current detection"):
+            analyze_frames([self.frame], self.modules)
+        self.modules.reviewer.evaluate.assert_not_called()
+
     def test_stale_crossing_never_reaches_reviewer(self) -> None:
         frame = Frame("next", 1, 40, object())
         self.modules.reviewer.evaluate.return_value = Decision(

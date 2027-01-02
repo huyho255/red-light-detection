@@ -324,6 +324,26 @@ class VideoRunnerTests(unittest.TestCase):
         self.assertFalse(any((self.output_path / "evidence").iterdir()))
         self.assertEqual(modules.reviewer.evidence, [])
 
+    def test_crossing_with_stale_vehicle_box_cannot_save_evidence(self) -> None:
+        self.install_fake_cv2(FakeCV2([(True, FakeImage()) for _ in range(2)]))
+        modules = self.make_modules({1: [TRACKS[0]]})
+        observe = modules.monitor.observe
+
+        def with_stale_track(frame: Frame, tracks: list[Track]) -> list[Crossing]:
+            return [
+                replace(crossing, track=replace(crossing.track, bbox=(1, 1, 5, 5)))
+                for crossing in observe(frame, tracks)
+            ]
+
+        with (
+            patch("src.integration.video.load_modules", return_value=modules),
+            patch.object(modules.monitor, "observe", side_effect=with_stale_track),
+            self.assertRaisesRegex(ValueError, "current detection"),
+        ):
+            run_video(self.make_options())
+        self.assertFalse(any((self.output_path / "evidence").iterdir()))
+        self.assertEqual(modules.reviewer.evidence, [])
+
     def test_empty_event_list_writes_header_only(self) -> None:
         self.install_fake_cv2(FakeCV2([(True, FakeImage()), (True, FakeImage())]))
         modules = self.make_modules({0: [TRACKS[0]], 1: []})

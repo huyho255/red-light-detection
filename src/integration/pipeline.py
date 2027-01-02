@@ -2,7 +2,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from src.contracts import Config, Crossing, Decision, Evidence, Frame
+from src.contracts import Config, Crossing, Decision, Evidence, Frame, Track
 
 
 @dataclass
@@ -26,7 +26,7 @@ def analyze_frames(frames: Iterable[Frame], modules: Modules) -> list[Decision]:
         tracks = modules.detector.detect(frame)
         seen: set[str] = set()
         for crossing in modules.monitor.observe(frame, tracks):
-            validate_crossing_frame(crossing, frame)
+            validate_crossing_frame(crossing, frame, tracks)
             if crossing.event_id in seen:
                 raise ValueError(f"duplicate crossing: {crossing.event_id}")
             seen.add(crossing.event_id)
@@ -34,7 +34,9 @@ def analyze_frames(frames: Iterable[Frame], modules: Modules) -> list[Decision]:
     return decisions
 
 
-def validate_crossing_frame(crossing: Crossing, frame: Frame) -> None:
+def validate_crossing_frame(
+    crossing: Crossing, frame: Frame, tracks: list[Track]
+) -> None:
     if (crossing.video_id, crossing.index, crossing.time_ms) != (
         frame.video_id, frame.index, frame.time_ms
     ):
@@ -42,6 +44,8 @@ def validate_crossing_frame(crossing: Crossing, frame: Frame) -> None:
     expected_id = f"{frame.video_id}:{crossing.track.track_id}:{frame.index}"
     if crossing.event_id != expected_id:
         raise ValueError(f"invalid crossing event_id: {crossing.event_id!r}")
+    if crossing.track not in tracks:
+        raise ValueError("crossing track does not match a current detection")
 
 
 def review_crossing(

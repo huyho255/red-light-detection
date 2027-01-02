@@ -247,7 +247,7 @@ def _process_frame(session: VideoSession, image: Any) -> ProcessedFrame:
     tracks = session.modules.detector.detect(frame)
     crossings = session.modules.monitor.observe(frame, tracks)
     for crossing in crossings:
-        validate_crossing_frame(crossing, frame)
+        validate_crossing_frame(crossing, frame, tracks)
     result = ProcessedFrame(frame, tracks, crossings, image.copy())
     config = session.runtime.config.get("violation", session.runtime.config)
     if frame.index in config.get("scene_breaks", ()):
