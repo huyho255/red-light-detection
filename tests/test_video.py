@@ -378,6 +378,15 @@ class VideoRunnerTests(unittest.TestCase):
         self.assertEqual(len(evidence.images), 2)
         self.assertTrue(evidence.images[-1].endswith("_crossing.jpg"))
 
+    def test_resolution_change_fails_before_silent_frame_loss(self) -> None:
+        changed = FakeImage()
+        changed.shape = (90, 100, 3)
+        self.install_fake_cv2(FakeCV2([(True, FakeImage()), (True, changed)]))
+        with patch("src.integration.video.load_modules", return_value=self.make_modules()):
+            with self.assertRaisesRegex(ValueError, "frame size"):
+                run_video(self.make_options())
+        self.assertEqual(len(self.fake_cv2.writer.frames), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

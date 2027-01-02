@@ -50,6 +50,7 @@ class VideoResources:
     writer: Any
     fps: float
     frame_count: int
+    dimensions: tuple[int, int]
 
 
 @dataclass
@@ -139,7 +140,7 @@ def open_video(video_path: Path, output_directory: Path) -> VideoResources:
         if writer is not None:
             writer.release()
         raise
-    return VideoResources(cv2, capture, writer, fps, frame_count)
+    return VideoResources(cv2, capture, writer, fps, frame_count, (width, height))
 
 
 def _video_properties(capture: Any, cv2: Any) -> tuple[float, int, int, int]:
@@ -187,6 +188,8 @@ def _process_frames(session: VideoSession) -> None:
         image = _read_frame(session)
         if image is None:
             break
+        if image.shape[:2][::-1] != session.runtime.resources.dimensions:
+            raise ValueError(f"unexpected frame size at index {session.frame_index}")
         _write_recovered_frames(session, image)
         result = _process_frame(session, image)
         session.runtime.resources.writer.write(result.annotated)
