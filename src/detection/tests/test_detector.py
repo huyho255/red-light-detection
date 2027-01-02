@@ -237,3 +237,8 @@ class DetectorTest(unittest.TestCase):
         with patch("src.detection.detector.load_model", return_value=model([(7, 3, 0.6)])):
             self.assertEqual(Detector({"confidence": 0.8}).detect(frame()), [])
         self.assertEqual(Detector({"conf": 0.5, "confidence": 0.8}).conf, 0.5)
+
+    def test_malformed_detector_settings(self) -> None:
+        for value in (None, False, []):
+            with self.assertRaisesRegex(ValueError, "detection"):
+                Detector({"detection": value})

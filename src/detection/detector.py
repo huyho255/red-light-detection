@@ -43,6 +43,8 @@ class Detector:
         if not isinstance(config, dict):
             raise TypeError("config must be a dict")
         cfg = config.get("detection", config)
+        if not isinstance(cfg, dict):
+            raise ValueError("detection must be a configuration object")
         self.weights = cfg.get("weights", "yolo26n.pt")
         self.tracker = cfg.get("tracker", "bytetrack.yaml")
         self.conf = cfg.get("conf", cfg.get("confidence", config.get("confidence", 0.35)))
