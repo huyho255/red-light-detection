@@ -9,7 +9,7 @@ from typing import Any
 from uuid import uuid4
 
 from src.contracts import Config, Crossing, Frame, Track
-from src.integration.pipeline import Modules, load_modules, review_crossing
+from src.integration.pipeline import Modules, load_modules, review_crossing, validate_crossing_frame
 
 LOGGER = logging.getLogger(__name__)
 OUTPUT_VIDEO_NAME = "annotated.mp4"
@@ -241,6 +241,8 @@ def _process_frame(session: VideoSession, image: Any) -> ProcessedFrame:
     frame = Frame(session.runtime.video_id, session.frame_index, timestamp, image)
     tracks = session.modules.detector.detect(frame)
     crossings = session.modules.monitor.observe(frame, tracks)
+    for crossing in crossings:
+        validate_crossing_frame(crossing, frame)
     result = ProcessedFrame(frame, tracks, crossings, image.copy())
     config = session.runtime.config.get("violation", session.runtime.config)
     if frame.index in config.get("scene_breaks", ()):

@@ -250,6 +250,19 @@ class VideoRunnerTests(unittest.TestCase):
             self.assertEqual(len(paths), 3)
             self.assertTrue(all((self.output_path / path).is_file() for path in paths))
 
+    def test_stale_crossing_cannot_claim_current_video_evidence(self) -> None:
+        self.install_fake_cv2(FakeCV2([(True, FakeImage())]))
+        modules = self.make_modules({0: [TRACKS[0]]})
+        stale = Crossing("previous:7:0", "previous", 0, 0, TRACKS[0], "red")
+        with (
+            patch("src.integration.video.load_modules", return_value=modules),
+            patch.object(modules.monitor, "observe", return_value=[stale]),
+            self.assertRaisesRegex(ValueError, "current frame"),
+        ):
+            run_video(self.make_options())
+        self.assertFalse(any((self.output_path / "evidence").iterdir()))
+        self.assertEqual(modules.reviewer.evidence, [])
+
     def test_empty_event_list_writes_header_only(self) -> None:
         self.install_fake_cv2(FakeCV2([(True, FakeImage()), (True, FakeImage())]))
         modules = self.make_modules({0: [TRACKS[0]], 1: []})
