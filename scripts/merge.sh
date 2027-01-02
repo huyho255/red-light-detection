@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 [[ $(git branch --show-current) == main && -z $(git status --porcelain) ]]
 git fetch --prune origin
 [[ $(git rev-parse HEAD) == $(git rev-parse origin/main) ]]
