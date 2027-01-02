@@ -45,6 +45,7 @@ class TrafficLight:
             or self.pwm_hold < 0
         ):
             raise ValueError("invalid HSV thresholds")
+        self._lamp_rows: tuple[int, tuple[slice, slice, slice]] | None = None
         self.reset()
 
     def reset(self):
@@ -53,6 +54,34 @@ class TrafficLight:
         self.raw = "unknown"
         self.last_stable = "unknown"
         self.pwm_missing = 0
+
+    def _lamp_slices(self, height: int) -> tuple[slice, slice, slice]:
+        if self._lamp_rows is None or self._lamp_rows[0] != height:
+            row = (np.arange(height) + 0.5) / height
+            red_end = int(np.searchsorted(row, 0.34, side="left"))
+            yellow_end = int(np.searchsorted(row, 0.66, side="right"))
+            self._lamp_rows = (
+                height, (slice(red_end), slice(red_end, yellow_end), slice(yellow_end, None))
+            )
+        return self._lamp_rows[1]
+
+    def _color_hits(self, hue: np.ndarray, active: np.ndarray) -> list[str]:
+        if self.vertical:
+            red_rows, yellow_rows, green_rows = self._lamp_slices(hue.shape[0])
+            red_hue, yellow_hue, green_hue = hue[red_rows], hue[yellow_rows], hue[green_rows]
+            red_active, yellow_active, green_active = (
+                active[red_rows], active[yellow_rows], active[green_rows]
+            )
+        else:
+            red_hue = yellow_hue = green_hue = hue
+            red_active = yellow_active = green_active = active
+        yellow_min = 6 if self.vertical else 15
+        counts = (
+            ("red", np.count_nonzero(red_active & ((red_hue <= 10) | (red_hue >= 165)))),
+            ("yellow", np.count_nonzero(yellow_active & (yellow_hue >= yellow_min) & (yellow_hue <= 36))),
+            ("green", np.count_nonzero(green_active & (green_hue >= 40) & (green_hue <= 98))),
+        )
+        return [name for name, count in counts if count / active.size >= self.ratio]
 
     def _read_raw(self, image):
         check_image(image)
@@ -66,22 +95,7 @@ class TrafficLight:
         bright = val >= self.v
         self.dark = np.count_nonzero(bright) / bright.size < self.ratio
         active = (sat >= self.s) & bright
-        masks = {
-            "red": (hue <= 10) | (hue >= 165),
-            "yellow": (hue >= 15) & (hue <= 36),
-            "green": (hue >= 40) & (hue <= 98),
-        }
-        # Với cụm đèn dọc, giới hạn màu theo vị trí từng bóng.
-        if self.vertical:
-            row = (np.arange(active.shape[0])[:, None] + 0.5) / active.shape[0]
-            masks["red"] &= row < 0.34
-            masks["yellow"] = (row >= 0.34) & (row <= 0.66) & (hue >= 6) & (hue <= 36)
-            masks["green"] &= row > 0.66
-        hits = [
-            name
-            for name, mask in masks.items()
-            if np.count_nonzero(active & mask) / active.size >= self.ratio
-        ]
+        hits = self._color_hits(hue, active)
         self.conflict = len(hits) > 1
         return hits[0] if len(hits) == 1 else "unknown"
 

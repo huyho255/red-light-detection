@@ -48,6 +48,22 @@ class ColorTest(unittest.TestCase):
         a[22:29, 80:93] = RED
         self.assertEqual(TrafficLight(dict(CONFIG, vertical_lamps=True)).read(a), "unknown")
 
+    def test_vertical_row_boundaries_follow_crop_height(self) -> None:
+        from itertools import product
+
+        light = TrafficLight(dict(CONFIG, light_roi=[0, 0, 1, 1], vertical_lamps=True, min_ratio=0.005))
+        colors = ((RED, "red"), ((0, 255, 255), "yellow"), (GREEN, "green"))
+        for height in (25, 175, 1, 2, 50, 25):
+            image = np.zeros((height, 2, 3), np.uint8)
+            for row, (color, lamp) in product(range(height), colors):
+                image[:] = 0
+                image[row] = color
+                relative_row = (row + 0.5) / height
+                expected_lamp = "red" if relative_row < 0.34 else "green" if relative_row > 0.66 else "yellow"
+                with self.subTest(height=height, row=row, lamp=lamp):
+                    self.assertEqual(light.read(image), lamp if lamp == expected_lamp else "unknown")
+                    self.assertFalse(light.dark)
+
     def test_pwm_flicker_hold(self):
         tl = TrafficLight(dict(CONFIG, pwm_hold=2))
         dark = frame(color=(0, 0, 0)).image
