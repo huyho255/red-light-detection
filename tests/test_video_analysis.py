@@ -48,3 +48,8 @@ class VideoTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "vehicle class"):
             self.analyze_clip()
         self.assertFalse(self.output.exists())
+
+    def test_short_clips_without_tracks_write_an_empty_log(self) -> None:
+        self.assertEqual(sum(self.analyze_clip().values()), 0)
+        self.assertEqual(self.log(), [])
+        self.model.track.assert_called_once()
