@@ -135,9 +135,11 @@ def open_video(video_path: Path, output_directory: Path) -> VideoResources:
         if not writer.isOpened():
             raise OSError(f"open_video: cannot create {output_path}")
     except (OSError, ValueError, RuntimeError, cv2.error):
-        capture.release()
-        if writer is not None:
-            writer.release()
+        try:
+            capture.release()
+        finally:
+            if writer is not None:
+                writer.release()
         raise
     return VideoResources(cv2, capture, writer, fps, frame_count, (width, height))
 

@@ -441,6 +441,17 @@ class VideoRunnerTests(unittest.TestCase):
                 run_video(self.make_options())
         self.assertEqual(len(self.fake_cv2.writer.frames), 1)
 
+    def test_writer_finalized_when_open_fails_and_capture_release_raises(self) -> None:
+        self.install_fake_cv2(FakeCV2(writer_opened=False))
+        with (
+            patch.object(
+                self.fake_cv2.capture, "release", side_effect=OSError("release failed")
+            ),
+            self.assertRaisesRegex(OSError, "release failed"),
+        ):
+            run_video(self.make_options())
+        self.assertTrue(self.fake_cv2.writer.released)
+
     def test_writer_finalized_after_capture_release_error(self) -> None:
         self.install_fake_cv2(FakeCV2([(True, FakeImage())]))
         with (
