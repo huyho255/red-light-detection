@@ -80,6 +80,7 @@ class GemmaModel:
     def __init__(self, settings: GemmaSettings) -> None:
         self._settings = settings
         self._backend: tuple[Any, Any] | None = None
+        self._import_error: str | None = None
 
     def generate(self, image_paths: tuple[str, ...], bbox: Bbox) -> str:
         # Validate and read images before lazy-loading weights to fail fast.
@@ -88,8 +89,14 @@ class GemmaModel:
         return self._run(images)
 
     def _ensure_loaded(self) -> tuple[Any, Any]:
+        if self._import_error is not None:
+            raise ImportError(self._import_error)
         if self._backend is None:
-            self._backend = self._load_backend()
+            try:
+                self._backend = self._load_backend()
+            except ImportError as error:
+                self._import_error = str(error)
+                raise
         return self._backend
 
     def _load_backend(self) -> tuple[Any, Any]:
