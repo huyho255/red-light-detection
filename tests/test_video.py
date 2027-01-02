@@ -10,6 +10,7 @@ from typing import Any
 from unittest.mock import patch
 
 from src.contracts import Crossing, Decision, Evidence, Frame, Track
+from src.integration import video
 from src.integration.video import VideoOptions, run_video
 
 FRAME_SIZE = (100, 100, 3)
@@ -467,6 +468,21 @@ class VideoRunnerTests(unittest.TestCase):
         self.assertNotEqual(first_video_id, second_config["video_id"])
         self.assertFalse(module_runs[0].reviewer.evidence)
         self.assertTrue(second_config["use_gemma"])
+
+    def test_gap_helpers_run_only_when_recovery_is_needed(self) -> None:
+        frames = [(True, FakeImage()), (False, None), (True, FakeImage()), (True, FakeImage())]
+        self.install_fake_cv2(FakeCV2(frames))
+        modules = self.make_modules()
+        with (
+            patch("src.integration.video.load_modules", return_value=modules),
+            patch.object(video, "_recovered_gap", wraps=video._recovered_gap) as gap,
+            patch.object(video, "_write_recovered_frames", wraps=video._write_recovered_frames) as fill,
+        ):
+            run_video(self.make_options())
+        self.assertEqual(gap.call_count, 1)
+        self.assertEqual(fill.call_count, 1)
+        self.assertEqual([frame.index for frame in modules.detector.frames], [0, 2, 3])
+        self.assertEqual(len(self.fake_cv2.writer.frames), 4)
 
     def test_retry_without_decoder_advance_does_not_add_phantom_frame(self) -> None:
         frames = [(True, FakeImage()), (False, None), (True, FakeImage())]

@@ -202,7 +202,8 @@ def _process_frames(session: VideoSession) -> None:
             break
         if image.shape[:2][::-1] != session.runtime.resources.dimensions:
             raise ValueError(f"unexpected frame size at index {session.frame_index}")
-        _write_recovered_frames(session, image)
+        if session.recovered_reads:
+            _write_recovered_frames(session, image)
         result = _process_frame(session, image)
         session.runtime.resources.writer.write(result.annotated)
         session.last_annotated = result.annotated
@@ -226,6 +227,8 @@ def _read_frame(session: VideoSession) -> Any | None:
     while session.failed_reads < MAX_CONSECUTIVE_READ_FAILURES:
         is_read, image = capture.read()
         if is_read and image is not None:
+            if not session.failed_reads:
+                return image
             session.recovered_reads = _recovered_gap(session)
             session.frame_index -= session.failed_reads - session.recovered_reads
             if session.recovered_reads:
