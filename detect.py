@@ -62,6 +62,8 @@ class Camera:
         return cls(start, end, approach, signal, margin, gap)
 
     def signal_bounds(self, width: int, height: int) -> tuple[int, int, int, int]:
+        if width <= 0 or height <= 0:
+            raise ValueError("expected positive image dimensions")
         x1, y1, x2, y2 = self.signal
         return floor(x1 * width), floor(y1 * height), ceil(x2 * width), ceil(y2 * height)
 

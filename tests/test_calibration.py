@@ -52,3 +52,8 @@ class CalibrationTests(unittest.TestCase):
         for field in ("line_margin", "max_gap_seconds"):
             with self.assertRaisesRegex(ValueError, field):
                 self.load(**{field: None})
+
+    def test_invalid_image_dimensions_in_signal_bounds(self) -> None:
+        for size in ((0, 100), (100, -1)):
+            with self.assertRaises(ValueError):
+                self.load().signal_bounds(*size)
