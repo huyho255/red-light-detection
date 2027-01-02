@@ -41,3 +41,7 @@ class CalibrationTests(unittest.TestCase):
         for value in (True, "0.2", None, -0.1, 1.01):
             with self.assertRaisesRegex(ValueError, "stop_line"):
                 self.load(stop_line=[[value, 0.5], [0.9, 0.5]])
+
+    def test_collapsed_stop_line_fails_before_video_processing(self) -> None:
+        with self.assertRaisesRegex(ValueError, "distinct"):
+            self.load(stop_line=[[0.3, 0.4], [0.3, 0.4]])
