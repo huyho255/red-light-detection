@@ -132,7 +132,10 @@ def analyze(cv2, capture, first_frame, camera, args) -> dict[str, int]:
     fps = capture.get(cv2.CAP_PROP_FPS)
     if not isfinite(fps) or fps <= 0:
         raise ValueError("could not determine video frame rate")
-    max_gap = floor(camera.max_gap_seconds * fps)
+    frame_gap = camera.max_gap_seconds * fps
+    if not isfinite(frame_gap):
+        raise ValueError("max_gap_seconds exceeds the video frame range")
+    max_gap = floor(frame_gap)
     if max_gap < 1:
         raise ValueError("max_gap_seconds must cover at least one video frame")
     model = YOLO(args.weights)

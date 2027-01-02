@@ -101,3 +101,11 @@ class VideoTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "max_gap_seconds"):
             self.analyze_clip()
         self.yolo.assert_not_called()
+
+    def test_overflow_in_frame_gap_conversion(self) -> None:
+        self.capture.get.return_value = 1e308
+        from dataclasses import replace
+
+        self.camera = replace(self.camera, max_gap_seconds=10)
+        with self.assertRaisesRegex(ValueError, "max_gap_seconds"):
+            self.analyze_clip()
