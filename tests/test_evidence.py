@@ -53,3 +53,9 @@ class EvidenceTests(unittest.TestCase):
         paths = self.record()["signal_images"]
         self.assertEqual([(self.output / p).read_bytes() for p in paths], [b"first", b"last"])
         self.read.assert_called_once_with("http://localhost", "demo", b"first", b"last", 5)
+
+    def test_context_annotations_leave_source_pixels_untouched(self) -> None:
+        original = self.image.copy()
+        path = self.output / self.record()["image"]
+        np.testing.assert_array_equal(self.image, original)
+        self.assertGreater(cv2.imread(str(path)).max(), 0)
