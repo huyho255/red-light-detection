@@ -45,3 +45,10 @@ class CalibrationTests(unittest.TestCase):
     def test_collapsed_stop_line_fails_before_video_processing(self) -> None:
         with self.assertRaisesRegex(ValueError, "distinct"):
             self.load(stop_line=[[0.3, 0.4], [0.3, 0.4]])
+
+    def test_calibration_defaults_apply_only_to_absent_fields(self) -> None:
+        camera = self.load()
+        self.assertEqual((camera.margin, camera.max_gap_seconds), (0.005, 0.35))
+        for field in ("line_margin", "max_gap_seconds"):
+            with self.assertRaisesRegex(ValueError, field):
+                self.load(**{field: None})
