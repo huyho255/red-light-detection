@@ -7,11 +7,11 @@ import numpy as np
 
 
 def sample(image, box):
-    a, b, c, d = box
+    a, b, c, d = map(float, box)
     x = max(0, floor(a - 0.45 * (c - a)))
     y = max(0, floor(b - 0.40 * (d - b)))
     crop = image[y : ceil(d + 0.30 * (d - b)), x : ceil(c + 0.45 * (c - a))]
-    return x, y, box, cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    return x, y, (a, b, c, d), cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
 
 
 def contraction(previous, image, box):
@@ -19,8 +19,9 @@ def contraction(previous, image, box):
         return False
     x, y, (a, b, c, d), before = previous
     w, h = c - a, d - b
-    jump = float(d) - float(box[3])
-    if min(w, h) < 12 or jump <= 0 or box[3] - box[1] >= 0.92 * h:
+    bottom, top = float(box[3]), float(box[1])
+    jump = d - bottom
+    if min(w, h) < 12 or jump <= 0 or bottom - top >= 0.92 * h:
         return False
     now = image[y : y + before.shape[0], x : x + before.shape[1]]
     if now.shape[:2] != before.shape:

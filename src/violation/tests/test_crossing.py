@@ -184,6 +184,21 @@ class CrossingTest(unittest.TestCase):
             self.assertFalse(contraction(previous, image, box))
             features.assert_not_called()
 
+    def test_motion_guard_handles_mixed_numeric_box_types(self) -> None:
+        import numpy as np
+        from src.contracts import Frame, Track
+
+        image = np.zeros((300, 300, 3), dtype=np.uint8)
+        for old_box, new_box in [
+            ((np.int8(120), 90, 160, 170), (120, 120, 160, 140)),
+            ((120, 90, 160, 170), (120, np.int8(120), 160, 140)),
+        ]:
+            with self.subTest(old_box=old_box, new_box=new_box):
+                monitor = Monitor(dict(CONFIG, motion_guard=True))
+                monitor.observe(Frame("s", 0, 0, image), [Track(1, "car", old_box, 0.9)])
+                events = monitor.observe(Frame("s", 1, 40, image), [Track(1, "car", new_box, 0.9)])
+                self.assertEqual(len(events), 1)
+
     def test_subpixel_motion_crop(self) -> None:
         from src.violation.motion import sample
 
