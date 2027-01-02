@@ -16,6 +16,7 @@ from .constants import (
 
 
 def baseline_decision(crossing: Crossing) -> Decision:
+    """Decide from the signal colour alone, without the model."""
     verdict = SIGNAL_VERDICTS.get(crossing.signal)
     if verdict is None:
         raise ValueError(
@@ -79,6 +80,7 @@ def _validate_context_payload(payload: object) -> tuple[str, str]:
 
 
 def context_decision(crossing: Crossing, context: str, reason: str) -> Decision:
+    """Send any visible justifying context to human review."""
     if context not in CONTEXT_VALUES:
         raise ValueError(
             f"context_decision: invalid context {context!r}"
@@ -94,6 +96,7 @@ def context_decision(crossing: Crossing, context: str, reason: str) -> Decision:
 
 
 def fallback_decision(crossing: Crossing, cause: str) -> Decision:
+    """Ask for human review when the model is unavailable."""
     cause = " ".join(cause.split())[:MAX_REASON_CHARS]
     summary = (
         f"red signal; Gemma review unavailable ({cause}); needs human review"
