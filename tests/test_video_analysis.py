@@ -79,3 +79,19 @@ class VideoTests(unittest.TestCase):
             with self.assertRaisesRegex(OSError, "signal crop"):
                 self.analyze_clip()
         self.model.track.assert_not_called()
+
+    def test_interpolated_crossing_time_matches_saved_frame_pair(self) -> None:
+        def result(bottom: int) -> list[Namespace]:
+            boxes = Mock()
+            boxes.xyxy.cpu.return_value.tolist.return_value = [[35, 20, 55, bottom]]
+            boxes.id.cpu.return_value.tolist.return_value = [9]
+            boxes.cls.cpu.return_value.tolist.return_value = [1]
+            return [Namespace(boxes=boxes)]
+
+        self.capture.read.side_effect = [(True, self.image.copy()), (False, None)]
+        self.model.track.side_effect = [result(76), result(56)]
+        with patch("detect.read_signal", return_value={"before": "red", "after": "red"}):
+            self.assertEqual(self.analyze_clip()["red_light_candidate"], 1)
+        event, = self.log()
+        self.assertEqual(event["video_seconds"], 0.05)
+        self.assertEqual((event["before_frame"], event["after_frame"]), (0, 1))
