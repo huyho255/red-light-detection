@@ -40,6 +40,8 @@ class StopLine:
         if before.distance == after.distance:
             return None
         fraction = before.distance / (before.distance - after.distance)
+        if not 0 <= fraction <= 1:
+            return None
         x = before.point[0] + fraction * (after.point[0] - before.point[0])
         y = before.point[1] + fraction * (after.point[1] - before.point[1])
         along = ((x - self.start[0]) * self.dx + (y - self.start[1]) * self.dy)

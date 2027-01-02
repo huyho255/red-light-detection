@@ -60,3 +60,10 @@ class CrossingTests(unittest.TestCase):
         a = Sample(1, (30, 60), 10)
         b = Sample(2, (50, 60), 10)
         self.assertIsNone(self.tracker.stop_line.crossing_fraction(a, b))
+
+    def test_same_side_motion_has_no_intersection(self) -> None:
+        from crossing import Sample
+
+        a = Sample(1, (30, 60), 10)
+        b = Sample(2, (30, 55), 5)
+        self.assertIsNone(self.tracker.stop_line.crossing_fraction(a, b))
