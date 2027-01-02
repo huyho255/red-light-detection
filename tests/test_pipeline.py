@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from unittest.mock import Mock
 
 from src.contracts import Crossing, Decision, Evidence, Frame, Track
@@ -34,6 +35,16 @@ class PipelineTests(unittest.TestCase):
         self.modules.reviewer.evaluate.return_value = Decision("bad", "clear", "ok", False)
         with self.assertRaises(ValueError):
             analyze_frames([self.frame], self.modules)
+
+    def test_invalid_crossing_id_never_reaches_reviewer(self) -> None:
+        event = replace(self.event, event_id="unexpected")
+        self.modules.monitor.observe.return_value = [event]
+        self.modules.reviewer.evaluate.return_value = Decision(
+            event.event_id, "candidate", "red", False
+        )
+        with self.assertRaisesRegex(ValueError, "event_id"):
+            analyze_frames([self.frame], self.modules)
+        self.modules.reviewer.evaluate.assert_not_called()
 
     def test_stale_crossing_never_reaches_reviewer(self) -> None:
         frame = Frame("next", 1, 40, object())

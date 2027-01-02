@@ -39,6 +39,9 @@ def validate_crossing_frame(crossing: Crossing, frame: Frame) -> None:
         frame.video_id, frame.index, frame.time_ms
     ):
         raise ValueError("crossing does not match the current frame")
+    expected_id = f"{frame.video_id}:{crossing.track.track_id}:{frame.index}"
+    if crossing.event_id != expected_id:
+        raise ValueError(f"invalid crossing event_id: {crossing.event_id!r}")
 
 
 def review_crossing(

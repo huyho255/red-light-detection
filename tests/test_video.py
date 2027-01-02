@@ -3,6 +3,7 @@ import json
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -267,6 +268,27 @@ class VideoRunnerTests(unittest.TestCase):
             patch("src.integration.video.load_modules", return_value=modules),
             patch.object(modules.monitor, "observe", return_value=[stale]),
             self.assertRaisesRegex(ValueError, "current frame"),
+        ):
+            run_video(self.make_options())
+        self.assertFalse(any((self.output_path / "evidence").iterdir()))
+        self.assertEqual(modules.reviewer.evidence, [])
+
+    def test_invalid_crossing_id_cannot_name_evidence(self) -> None:
+        frames = [(True, FakeImage()) for _ in range(2)]
+        self.install_fake_cv2(FakeCV2(frames))
+        modules = self.make_modules({1: [TRACKS[0]]})
+        observe = modules.monitor.observe
+
+        def with_invalid_id(frame: Frame, tracks: list[Track]) -> list[Crossing]:
+            return [
+                replace(crossing, event_id="unexpected")
+                for crossing in observe(frame, tracks)
+            ]
+
+        with (
+            patch("src.integration.video.load_modules", return_value=modules),
+            patch.object(modules.monitor, "observe", side_effect=with_invalid_id),
+            self.assertRaisesRegex(ValueError, "event_id"),
         ):
             run_video(self.make_options())
         self.assertFalse(any((self.output_path / "evidence").iterdir()))
