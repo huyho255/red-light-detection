@@ -39,6 +39,7 @@ def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 
 def parse_context(text: object) -> tuple[str, str]:
+    """Return (context, reason) from strict JSON, optionally fenced."""
     if not isinstance(text, str):
         raise ValueError(
             f"parse_context: expected str, got {type(text).__name__}"
