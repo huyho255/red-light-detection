@@ -52,7 +52,10 @@ class StopLine:
         if state.armed and state.side >= 0 > side:
             # Giao điểm phải nằm giữa hai đầu vạch.
             cross_x = state.x + (x - state.x) * state.side / (state.side - side)
-            state.intersects = self.x0 <= cross_x <= self.x1
+            # An endpoint intersection is valid even if interpolation rounds outside the segment.
+            state.intersects = (
+                self.x0 - NORMALIZED_ROUNDOFF <= cross_x <= self.x1 + NORMALIZED_ROUNDOFF
+            )
         state.index, state.x, state.side = index, x, side
         if side > confirmation_margin:
             state.armed, state.intersects = True, False

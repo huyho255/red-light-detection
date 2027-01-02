@@ -88,6 +88,13 @@ class CrossingTest(unittest.TestCase):
         m.observe(frame(), [track(60, x=40)])
         self.assertTrue(m.observe(frame(1), [track(40, x=90)]))
 
+    def test_intersection_at_endpoint_is_not_lost_to_roundoff(self) -> None:
+        for end_x, is_crossing in ((21, True), (20.9999, False)):
+            with self.subTest(end_x=end_x):
+                monitor = Monitor(CONFIG)
+                monitor.observe(frame(0), [track(80, x=10)])
+                self.assertEqual(bool(monitor.observe(frame(1), [track(47, x=end_x)])), is_crossing)
+
     def test_two(self):
         m = Monitor(CONFIG)
         self.assertEqual(m.observe(frame(), []), [])
