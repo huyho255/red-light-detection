@@ -158,11 +158,15 @@ def analyze(cv2, capture, first_frame, camera, args) -> dict[str, int]:
     signals = {}
     frame = first_frame
     frame_index = 0
+    frame_size = None
 
     with (args.output / "events.jsonl").open("w", encoding="utf-8") as log:
         while True:
-            height, width = frame.shape[:2]
-            x1, y1, x2, y2 = camera.signal_bounds(width, height)
+            size = frame.shape[:2]
+            if size != frame_size:
+                height, width = size
+                x1, y1, x2, y2 = camera.signal_bounds(width, height)
+                frame_size = size
             signals.pop(frame_index - tracker.max_gap - 1, None)
             tracker.expire(frame_index)
             # Keep the pre-inference pixels. Encoding is needed only for evidence,

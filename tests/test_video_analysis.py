@@ -109,3 +109,16 @@ class VideoTests(unittest.TestCase):
         self.camera = replace(self.camera, max_gap_seconds=10)
         with self.assertRaisesRegex(ValueError, "max_gap_seconds"):
             self.analyze_clip()
+
+    def test_signal_crop_geometry_is_reused_until_frame_dimensions_change(self) -> None:
+        wide = np.zeros((80, 160, 3), np.uint8)
+        frames = (self.image.copy(), wide, wide.copy(), self.image.copy())
+        self.capture.read.side_effect = [(True, frame) for frame in frames] + [(False, None)]
+        real_bounds = Camera.signal_bounds
+        with patch.object(Camera, "signal_bounds", autospec=True, side_effect=real_bounds) as bounds:
+            self.assertEqual(sum(self.analyze_clip().values()), 0)
+        self.assertEqual(
+            [call.args[1:] for call in bounds.call_args_list],
+            [(100, 100), (160, 80), (100, 100)],
+        )
+        self.assertEqual(self.model.track.call_count, 5)
