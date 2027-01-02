@@ -2,13 +2,9 @@ import json
 from pathlib import Path
 import tempfile
 
-import cv2
-import numpy as np
-
 from src.contracts import Config, Crossing, Signal, Track
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-LOCAL_DIR = REPO_ROOT / "src" / "reasoning" / ".local"
 CONFIG_PATH = REPO_ROOT / "configs" / "config.json"
 
 SAMPLE_TRACK = Track(7, "car", (40, 25, 60, 40), 0.9)
@@ -34,13 +30,15 @@ def make_crossing(
 
 
 def make_image_dir() -> Path:
-    LOCAL_DIR.mkdir(parents=True, exist_ok=True)
-    return Path(tempfile.mkdtemp(prefix="test_images_", dir=LOCAL_DIR))
+    return Path(tempfile.mkdtemp(prefix="reasoning_test_images_"))
 
 
 def write_image(
     directory: Path, name: str, size: tuple[int, int] = (100, 100)
 ) -> str:
+    import cv2
+    import numpy as np
+
     width, height = size
     canvas = np.zeros((height, width, 3), dtype=np.uint8)
     left, top, right, bottom = (int(coord) for coord in SAMPLE_TRACK.bbox)
