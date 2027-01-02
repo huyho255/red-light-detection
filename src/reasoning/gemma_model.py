@@ -99,7 +99,13 @@ class GemmaModel:
     def generate(self, image_paths: tuple[str, ...], bbox: Bbox) -> str:
         # Validate and read images before lazy-loading weights to fail fast.
         images = load_evidence_images(image_paths, bbox)
-        return self._run(images, self._ensure_loaded())
+        try:
+            return self._run(images, self._ensure_loaded())
+        except (AttributeError, TypeError) as error:
+            # Optional Transformers releases can expose incompatible model APIs.
+            raise RuntimeError(
+                f"Gemma backend API mismatch ({type(error).__name__}): {error}"
+            ) from error
 
     def _ensure_loaded(self) -> tuple[Any, Any]:
         if self._import_error is not None:
