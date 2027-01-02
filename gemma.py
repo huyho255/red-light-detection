@@ -69,7 +69,7 @@ def read_signal(
             if isinstance(reply, dict) and reply.get("error"):
                 raise ValueError(reply["error"])
             if isinstance(reply, dict) and (
-                reply.get("done", True) is not True or reply.get("done_reason") == "length"
+                reply.get("done") is not True or reply.get("done_reason") == "length"
             ):
                 raise ValueError("incomplete Ollama response")
             content = reply["message"]["content"]

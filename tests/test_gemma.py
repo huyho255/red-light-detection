@@ -17,7 +17,7 @@ class SignalTests(unittest.TestCase):
         with patch("gemma.urlopen") as request:
             response = request.return_value.__enter__.return_value
             response.read.return_value = (
-                b'{"message":{"content":"{\\"before\\":\\"green\\",'
+                b'{"done":true,"message":{"content":"{\\"before\\":\\"green\\",'
                 b'\\"before\\":\\"red\\",\\"after\\":\\"red\\"}"}}'
             )
             with self.assertRaisesRegex(RuntimeError, "duplicate signal field"):

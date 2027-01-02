@@ -51,6 +51,18 @@ class OllamaTests(unittest.TestCase):
         self.assertEqual(self.read(), self.colors)
         self.send.return_value.__exit__.assert_called_once()
 
+    def test_red_response_requires_an_explicit_completion_marker(self) -> None:
+        self.reply["message"]["content"] = json.dumps({"before": "red", "after": "red"})
+        self.reply.pop("done")
+        with self.assertRaisesRegex(RuntimeError, "incomplete"):
+            self.read()
+
+    def test_token_limit_cannot_be_treated_as_a_complete_signal(self) -> None:
+        self.reply["message"]["content"] = json.dumps({"before": "red", "after": "red"})
+        self.reply["done_reason"] = "length"
+        with self.assertRaisesRegex(RuntimeError, "incomplete"):
+            self.read()
+
     def test_missing_or_extra_color_fields_are_rejected(self) -> None:
         for payload in ({"before": "red"}, {**self.colors, "confidence": 1}, []):
             self.reply["message"]["content"] = json.dumps(payload)
