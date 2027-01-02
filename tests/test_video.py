@@ -1,0 +1,310 @@
+import csv
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import patch
+
+from src.contracts import Crossing, Decision, Evidence, Frame, Track
+from src.integration.video import VideoOptions, run_video
+
+FRAME_SIZE = (100, 100, 3)
+VIDEO_FPS = 25.0
+TRACKS = (
+    Track(7, "car", (10, 10, 30, 40), 0.9),
+    Track(8, "truck", (40, 10, 60, 40), 0.8),
+)
+
+
+class FakeImage:
+    shape = FRAME_SIZE
+
+    def copy(self) -> "FakeImage":
+        return FakeImage()
+
+
+class FakeCapture:
+    def __init__(
+        self,
+        frames: list[tuple[bool, FakeImage | None]],
+        fps: float = VIDEO_FPS,
+        opened: bool = True,
+    ) -> None:
+        self.frames = list(frames)
+        self.frame_count = len(frames)
+        self.fps = fps
+        self.opened = opened
+        self.released = False
+
+    def isOpened(self) -> bool:
+        return self.opened
+
+    def get(self, property_id: int) -> float:
+        return {
+            FakeCV2.CAP_PROP_FPS: self.fps,
+            FakeCV2.CAP_PROP_FRAME_WIDTH: FRAME_SIZE[1],
+            FakeCV2.CAP_PROP_FRAME_HEIGHT: FRAME_SIZE[0],
+            FakeCV2.CAP_PROP_FRAME_COUNT: self.frame_count,
+        }[property_id]
+
+    def read(self) -> tuple[bool, FakeImage | None]:
+        if self.frames:
+            return self.frames.pop(0)
+        return False, None
+
+    def release(self) -> None:
+        self.released = True
+
+
+class FakeWriter:
+    def __init__(self, opened: bool = True) -> None:
+        self.frames: list[FakeImage] = []
+        self.opened = opened
+        self.released = False
+
+    def isOpened(self) -> bool:
+        return self.opened
+
+    def write(self, image: FakeImage) -> None:
+        self.frames.append(image)
+
+    def release(self) -> None:
+        self.released = True
+
+
+class FakeCV2:
+    CAP_PROP_FPS = 1
+    CAP_PROP_FRAME_WIDTH = 2
+    CAP_PROP_FRAME_HEIGHT = 3
+    CAP_PROP_FRAME_COUNT = 4
+    FONT_HERSHEY_SIMPLEX = 0
+    error = RuntimeError
+
+    def __init__(
+        self,
+        frames: list[tuple[bool, FakeImage | None]] | None = None,
+        fps: float = VIDEO_FPS,
+        opened: bool = True,
+        writer_opened: bool = True,
+    ) -> None:
+        frames = frames or []
+        self.capture = FakeCapture(frames, fps, opened)
+        self.writer = FakeWriter(writer_opened)
+
+    def VideoCapture(self, path: str) -> FakeCapture:
+        del path
+        return self.capture
+
+    def VideoWriter_fourcc(self, *_codec: str) -> int:
+        return len(_codec)
+
+    def VideoWriter(self, *_args: Any) -> FakeWriter:
+        if len(_args) != 4:
+            raise ValueError("VideoWriter expects four arguments")
+        return self.writer
+
+    def rectangle(self, *_args: Any) -> None:
+        del _args
+        return None
+
+    def line(self, *_args: Any) -> None:
+        del _args
+        return None
+
+    def putText(self, *_args: Any) -> None:
+        del _args
+        return None
+
+    def imwrite(self, path: str, _image: FakeImage) -> bool:
+        if not isinstance(_image, FakeImage):
+            return False
+        Path(path).write_bytes(b"evidence")
+        return True
+
+
+class FakeDetector:
+    def __init__(self, tracks_by_index: dict[int, list[Track]]) -> None:
+        self.tracks_by_index = tracks_by_index
+        self.frames: list[Frame] = []
+
+    def detect(self, frame: Frame) -> list[Track]:
+        self.frames.append(frame)
+        return self.tracks_by_index.get(frame.index, [])
+
+
+class FakeMonitor:
+    signal: str = "red"
+
+    def observe(self, frame: Frame, tracks: list[Track]) -> list[Crossing]:
+        if frame.index != 1:
+            return []
+        return [
+            Crossing(
+                f"{frame.video_id}:{track.track_id}:{frame.index}",
+                frame.video_id,
+                frame.index,
+                frame.time_ms,
+                track,
+                "red",
+            )
+            for track in tracks
+        ]
+
+
+class FakeReviewer:
+    def __init__(self) -> None:
+        self.evidence: list[Evidence] = []
+
+    def evaluate(self, evidence: Evidence) -> Decision:
+        self.evidence.append(evidence)
+        return Decision(evidence.crossing.event_id, "candidate", "test, red", False)
+
+
+class VideoRunnerTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary_directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary_directory.cleanup)
+        self.root = Path(self.temporary_directory.name)
+        self.config_path = self.root / "config.json"
+        self.config_path.write_text(json.dumps({}), encoding="utf-8")
+        self.video_path = self.root / "input.mp4"
+        self.output_path = self.root / "output"
+        self.install_fake_cv2(FakeCV2())
+
+    def install_fake_cv2(self, fake_cv2: FakeCV2) -> None:
+        if hasattr(self, "cv2_patch"):
+            self.cv2_patch.stop()
+        self.fake_cv2 = fake_cv2
+        self.cv2_patch = patch.dict(sys.modules, {"cv2": fake_cv2})
+        self.cv2_patch.start()
+        self.addCleanup(self.cv2_patch.stop)
+
+    def make_options(self, use_gemma: bool = False) -> VideoOptions:
+        return VideoOptions(
+            self.video_path,
+            self.config_path,
+            self.output_path,
+            use_gemma,
+        )
+
+    def make_modules(
+        self, tracks_by_index: dict[int, list[Track]] | None = None
+    ) -> SimpleNamespace:
+        detector = FakeDetector(tracks_by_index or {})
+        monitor = FakeMonitor()
+        reviewer = FakeReviewer()
+        modules = SimpleNamespace(
+            detector=detector,
+            monitor=monitor,
+            reviewer=reviewer,
+        )
+        return modules
+
+    def test_bad_fps_and_unreadable_file_release_capture(self) -> None:
+        self.fake_cv2.capture.fps = 0
+        with self.assertRaisesRegex(ValueError, "FPS"):
+            run_video(self.make_options())
+        self.assertTrue(self.fake_cv2.capture.released)
+
+        self.output_path = self.root / "bad-open"
+        self.install_fake_cv2(FakeCV2(opened=False))
+        with self.assertRaisesRegex(OSError, "cannot open"):
+            run_video(self.make_options())
+        self.assertTrue(self.fake_cv2.capture.released)
+
+        self.output_path = self.root / "bad-writer"
+        self.install_fake_cv2(FakeCV2(writer_opened=False))
+        with self.assertRaisesRegex(OSError, "cannot create"):
+            run_video(self.make_options())
+        self.assertTrue(self.fake_cv2.capture.released)
+        self.assertTrue(self.fake_cv2.writer.released)
+
+    def test_multi_vehicle_csv_video_and_ordered_evidence(self) -> None:
+        frame_reads = [(True, FakeImage()) for _ in range(3)]
+        self.install_fake_cv2(FakeCV2(frame_reads))
+        tracks_by_index = {index: list(TRACKS) for index in range(3)}
+        modules = self.make_modules(tracks_by_index)
+        with patch("src.integration.video.load_modules", return_value=modules):
+            run_video(self.make_options())
+
+        with (self.output_path / "events.csv").open(
+            encoding="utf-8", newline=""
+        ) as csv_file:
+            rows = list(csv.DictReader(csv_file))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual([row["time_ms"] for row in rows], ["40", "40"])
+        self.assertEqual(len(self.fake_cv2.writer.frames), 3)
+        self.assertEqual(len(modules.reviewer.evidence), 2)
+        first_event_images = modules.reviewer.evidence[0].images
+        self.assertEqual(
+            [Path(path).name.rsplit("_", 1)[-1] for path in first_event_images],
+            ["before.jpg", "crossing.jpg", "after.jpg"],
+        )
+        for row in rows:
+            self.assertEqual(row["reason"], "test, red")
+            self.assertEqual(row["used_model"], "False")
+            paths = row["evidence_path"].split(";")
+            self.assertEqual(len(paths), 3)
+            self.assertTrue(all((self.output_path / path).is_file() for path in paths))
+
+    def test_empty_event_list_writes_header_only(self) -> None:
+        self.install_fake_cv2(FakeCV2([(True, FakeImage()), (True, FakeImage())]))
+        modules = self.make_modules({0: [TRACKS[0]], 1: []})
+        with patch("src.integration.video.load_modules", return_value=modules):
+            run_video(self.make_options())
+
+        with (self.output_path / "events.csv").open(
+            encoding="utf-8", newline=""
+        ) as csv_file:
+            rows = list(csv.DictReader(csv_file))
+        self.assertEqual(len(rows), 0)
+        self.assertEqual(modules.reviewer.evidence, [])
+        self.assertEqual(len(self.fake_cv2.writer.frames), 2)
+
+    def test_clip_ending_after_crossing_reviews_available_images(self) -> None:
+        self.install_fake_cv2(FakeCV2([(True, FakeImage()), (True, FakeImage())]))
+        modules = self.make_modules({0: [], 1: [TRACKS[0]]})
+        with patch("src.integration.video.load_modules", return_value=modules):
+            run_video(self.make_options(use_gemma=True))
+
+        evidence = modules.reviewer.evidence[0]
+        self.assertEqual(len(evidence.images), 1)
+        self.assertIn("crossing.jpg", evidence.images[0])
+
+    def test_dropped_frame_preserves_timestamp_gap_and_resets_per_clip(self) -> None:
+        self.install_fake_cv2(
+            FakeCV2([(True, FakeImage()), (False, None), (True, FakeImage())])
+        )
+        first_modules = self.make_modules()
+        second_modules = self.make_modules()
+        module_runs = [first_modules, second_modules]
+        with patch(
+            "src.integration.video.load_modules", side_effect=module_runs
+        ) as module_loader:
+            run_video(self.make_options())
+            first_video_id = module_loader.call_args.args[0]["video_id"]
+            first_writer = self.fake_cv2.writer
+            self.output_path = self.root / "output-second"
+            self.install_fake_cv2(FakeCV2([(True, FakeImage())]))
+            run_video(self.make_options(use_gemma=True))
+            second_config = module_loader.call_args.args[0]
+
+        self.assertEqual(
+            [frame.index for frame in first_modules.detector.frames], [0, 2]
+        )
+        self.assertEqual(
+            [frame.time_ms for frame in first_modules.detector.frames], [0, 80]
+        )
+        self.assertEqual([frame.index for frame in second_modules.detector.frames], [0])
+        self.assertEqual(len(first_writer.frames), 3)
+        self.assertEqual(len(self.fake_cv2.writer.frames), 1)
+        self.assertNotEqual(first_video_id, second_config["video_id"])
+        self.assertFalse(module_runs[0].reviewer.evidence)
+        self.assertTrue(second_config["use_gemma"])
+
+
+if __name__ == "__main__":
+    unittest.main()
