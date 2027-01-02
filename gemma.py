@@ -1,6 +1,7 @@
 """Read the configured signal in two evidence crops using Ollama."""
 
 from base64 import b64encode
+from http.client import HTTPException
 import json
 from urllib.request import Request, urlopen
 
@@ -52,5 +53,5 @@ def read_signal(
         if any(color not in COLORS for color in signal.values()):
             raise ValueError("unexpected signal color")
         return signal
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+    except (OSError, HTTPException, ValueError, KeyError, TypeError) as exc:
         raise RuntimeError(f"Ollama signal inference failed: {exc}") from exc
