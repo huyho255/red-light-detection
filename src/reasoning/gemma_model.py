@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import math
 from pathlib import Path
 import time
 from typing import Any
@@ -55,6 +56,8 @@ def _open_rgb_image(path_text: str) -> Any:
 def _mark_vehicle(image: Any, bbox: Bbox) -> Any:
     from PIL import ImageDraw
 
+    if not all(math.isfinite(value) for value in bbox):
+        raise EvidenceImageError(f"evidence bbox is not finite: {bbox}")
     width, height = image.size
     left = max(0, min(width - 1, int(round(bbox[0]))))
     top = max(0, min(height - 1, int(round(bbox[1]))))
