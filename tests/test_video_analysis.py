@@ -1,0 +1,44 @@
+import json
+import unittest
+from argparse import Namespace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock, patch
+
+import cv2
+import numpy as np
+
+from detect import Camera, analyze
+
+
+class VideoTests(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.output = Path(folder.name) / "events"
+        self.args = Namespace(output=self.output, weights="local", device="cpu",
+                              gemma_model="demo", ollama_host="http://localhost", timeout=5)
+        self.camera = Camera.load(Path(__file__).resolve().parents[1] / "camera.example.json")
+        self.image = np.zeros((100, 100, 3), np.uint8)
+        self.capture = Mock()
+        self.capture.get.return_value = 10
+        self.capture.read.return_value = (False, None)
+        self.yolo = Mock()
+        self.model = self.yolo.return_value
+        self.model.names = {0: "person", 1: "car"}
+        self.model.track.return_value = [Namespace(boxes=None)]
+
+    def analyze_clip(self) -> dict[str, int]:
+        with patch.dict("sys.modules", {"ultralytics": Namespace(YOLO=self.yolo)}):
+            return analyze(cv2, self.capture, self.image, self.camera, self.args)
+
+    def log(self) -> list[dict]:
+        text = (self.output / "events.jsonl").read_text(encoding="utf-8")
+        return [json.loads(line) for line in text.splitlines()]
+
+    def test_invalid_frame_rates_stop_before_model_loading(self) -> None:
+        for fps in (0, -1, float("nan"), float("inf")):
+            self.capture.get.return_value = fps
+            with self.assertRaisesRegex(ValueError, "frame rate"):
+                self.analyze_clip()
+        self.yolo.assert_not_called()
