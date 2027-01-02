@@ -48,3 +48,8 @@ class EvidenceTests(unittest.TestCase):
         for color in ("yellow", "green"):
             self.read.return_value = {"before": color, "after": color}
             self.assertEqual(self.record()["status"], "non_red")
+
+    def test_evidence_crops_preserve_chronological_bytes(self) -> None:
+        paths = self.record()["signal_images"]
+        self.assertEqual([(self.output / p).read_bytes() for p in paths], [b"first", b"last"])
+        self.read.assert_called_once_with("http://localhost", "demo", b"first", b"last", 5)
