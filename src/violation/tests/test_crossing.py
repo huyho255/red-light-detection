@@ -66,6 +66,19 @@ class CrossingTest(unittest.TestCase):
         self.assertEqual(run([70, 51, 49, 50, 49, 45])[0].index, 5)
         self.assertEqual(len(run([70, 30, 70, 30])), 1)
 
+    def test_numpy_coordinates_use_same_precision_as_python_float(self) -> None:
+        import numpy as np
+        from src.contracts import Track
+
+        for scalar in (np.float16, np.float32, np.float64):
+            with self.subTest(scalar=scalar):
+                monitor = Monitor(CONFIG)
+                monitor.observe(frame(0), [track(53)])
+                edge = Track(7, "car", tuple(map(scalar, (40, 33, 60, 48))), 0.9)
+                self.assertEqual(monitor.observe(frame(1), [edge]), [])
+                self.assertEqual(monitor.line.states[7].side, 48 / 100 - 0.5)
+                self.assertEqual(len(monitor.observe(frame(2), [track(47)])), 1)
+
     def test_exact_deadband_edges_do_not_confirm(self) -> None:
         for direction, at_start, at_end in [
             ("up", [52, 47], [53, 48]), ("down", [48, 53], [47, 52]),
