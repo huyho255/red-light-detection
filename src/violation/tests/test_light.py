@@ -93,3 +93,12 @@ class ColorTest(unittest.TestCase):
         self.assertEqual(monitor.light.source, "held")
         monitor.observe(frame(3, color=(0, 0, 0)), [])
         self.assertEqual(monitor.signal, "unknown")
+
+    def test_exact_percentage_threshold(self) -> None:
+        image = np.zeros((10, 10, 3), np.uint8)
+        image.reshape(-1, 3)[:7] = RED
+        light = TrafficLight(dict(CONFIG, light_roi=[0, 0, 1, 1], min_ratio=0.07))
+        self.assertEqual(light.read(image), "red")
+        self.assertFalse(light.dark)
+        image.reshape(-1, 3)[6] = 0
+        self.assertEqual(light.read(image), "unknown")

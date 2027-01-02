@@ -63,7 +63,7 @@ class TrafficLight:
             return "unknown"
         hue, sat, val = cv2.split(cv2.cvtColor(image[y:b, x:r], cv2.COLOR_BGR2HSV))
         bright = val >= self.v
-        self.dark = np.count_nonzero(bright) < self.ratio * bright.size
+        self.dark = np.count_nonzero(bright) / bright.size < self.ratio
         active = (sat >= self.s) & bright
         masks = {
             "red": (hue <= 10) | (hue >= 165),
@@ -79,7 +79,7 @@ class TrafficLight:
         hits = [
             name
             for name, mask in masks.items()
-            if np.count_nonzero(active & mask) >= self.ratio * active.size
+            if np.count_nonzero(active & mask) / active.size >= self.ratio
         ]
         self.conflict = len(hits) > 1
         return hits[0] if len(hits) == 1 else "unknown"
