@@ -46,3 +46,7 @@ class OllamaTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "timed out"):
             self.read()
         self.assertEqual(self.send.call_args.kwargs["timeout"], 2.5)
+
+    def test_valid_unknown_is_preserved_without_guessing(self) -> None:
+        self.assertEqual(self.read(), self.colors)
+        self.send.return_value.__exit__.assert_called_once()
