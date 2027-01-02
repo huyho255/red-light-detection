@@ -87,6 +87,11 @@ class Detector:
                 raise ValueError(f"{flag_name} must be boolean")
         if mode and not _valid_approach_geometry(self.line, self.direction):
             raise ValueError("invalid approach geometry")
+        cuts = lane.get("scene_breaks", [])
+        if not isinstance(cuts, list) or any(type(i) is not int or i < 0 for i in cuts):
+            raise ValueError("invalid scene_breaks")
+        self.scene_breaks = set(cuts)
+        self.last_index = -1
         self.model = self.video = None
         self.bridge = KinematicTrackerBridge()
         self.occlusion = OcclusionBridge() if self.occlusion_flow else None
@@ -106,6 +111,15 @@ class Detector:
             or a.dtype != np.uint8
         ):
             raise ValueError("expected nonempty H x W x 3 uint8 BGR")
+        if any(self.last_index < cut <= frame.index for cut in self.scene_breaks):
+            self.video = None
+            if self.occlusion_flow:
+                self.occlusion = OcclusionBridge()
+            if self.cabs is not None:
+                self.cabs = CabFilter(self.cabs.hold)
+            if self.short_flow is not None:
+                self.short_flow = ShortFlow(self.line)
+        self.last_index = frame.index
         if self.video != frame.video_id:
             self.video, self.model = frame.video_id, None
             self.bridge.reset()

@@ -252,3 +252,14 @@ class DetectorTest(unittest.TestCase):
         self.assertEqual(detector.line, line)
         self.assertEqual(detector.direction, "down")
         self.assertIsNone(detector.short_flow)
+
+    def test_cut_between_observed_frames_discards_tracker_state(self) -> None:
+        detector = Detector({"violation": {"scene_breaks": [3]}, "occlusion_flow": True})
+        with patch("src.detection.detector.load_model", side_effect=[model(), model()]) as load:
+            detector.detect(frame(1))
+            previous = detector.occlusion
+            detector.detect(frame(2))
+            self.assertIs(detector.occlusion, previous)
+            detector.detect(frame(4))
+            self.assertIsNot(detector.occlusion, previous)
+            self.assertEqual(load.call_count, 2)
