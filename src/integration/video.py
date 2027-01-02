@@ -116,7 +116,6 @@ def prepare_output_directory(path: Path) -> Path:
     if path.exists() and any(path.iterdir()):
         raise FileExistsError(f"prepare_output_directory: output is not empty: {path}")
     path.mkdir(parents=True, exist_ok=True)
-    (path / EVIDENCE_DIRECTORY_NAME).mkdir(exist_ok=True)
     return path
 
 
@@ -176,6 +175,7 @@ def run_video(options: VideoOptions) -> Path:
 
 def _run_open_video(runtime: VideoRuntime) -> Path:
     modules = load_modules(runtime.config)
+    (runtime.output_directory / EVIDENCE_DIRECTORY_NAME).mkdir(exist_ok=True)
     csv_path = runtime.output_directory / OUTPUT_CSV_NAME
     with csv_path.open("w", encoding="utf-8", newline="") as csv_file:
         csv_writer = csv.DictWriter(csv_file, fieldnames=CSV_FIELDS)

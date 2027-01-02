@@ -222,6 +222,15 @@ class VideoRunnerTests(unittest.TestCase):
         self.assertTrue(self.fake_cv2.capture.released)
         self.assertTrue(self.fake_cv2.writer.released)
 
+    def test_retry_same_output_after_unreadable_input(self) -> None:
+        self.install_fake_cv2(FakeCV2(opened=False))
+        with self.assertRaisesRegex(OSError, "cannot open"):
+            run_video(self.make_options())
+        self.install_fake_cv2(FakeCV2([(True, FakeImage())]))
+        with patch("src.integration.video.load_modules", return_value=self.make_modules()):
+            self.assertEqual(run_video(self.make_options()), self.output_path)
+        self.assertEqual(len(self.fake_cv2.writer.frames), 1)
+
     def test_multi_vehicle_csv_video_and_ordered_evidence(self) -> None:
         frame_reads = [(True, FakeImage()) for _ in range(3)]
         self.install_fake_cv2(FakeCV2(frame_reads))
