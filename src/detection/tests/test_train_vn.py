@@ -136,6 +136,27 @@ class TrainVNTest(unittest.TestCase):
             load.assert_not_called()
             self.assertEqual(stale.read_bytes(), b"old-image")
 
+    def test_dataset_does_not_publish_manifest_when_image_write_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out_dir = root / "out_dataset"
+            (root / "VN02.mp4").touch()
+            windows_path = root / "windows.json"
+            windows_path.write_text("{}", encoding="utf-8")
+            teacher = Mock(names={0: "car"})
+            teacher.predict.return_value = []
+            frames = [(idx, np.zeros((16, 16, 3), np.uint8)) for idx in (0, 2)]
+            with (
+                patch("src.detection.dataset_vn.load_teacher", return_value=teacher),
+                patch("src.detection.dataset_vn._extract_allowed_frames", return_value=frames),
+                patch("src.detection.dataset_vn.cv2.imwrite", return_value=False),
+                self.assertRaisesRegex(OSError, "Could not write dataset image"),
+            ):
+                build_vn_dataset(root, out_dir, "teacher.pt", windows_path)
+            self.assertFalse((out_dir / "dataset_manifest.json").exists())
+            self.assertFalse((out_dir / "vn_traffic.yaml").exists())
+            self.assertFalse(list((out_dir / "labels").rglob("*.txt")))
+
     def test_build_vn_dataset_with_mock_teacher_and_video(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -385,7 +385,8 @@ def build_vn_dataset(
 
         img_path = dst_dir / "images" / split / f"{stem}.jpg"
         lbl_path = dst_dir / "labels" / split / f"{stem}.txt"
-        cv2.imwrite(str(img_path), img_bgr)
+        if not cv2.imwrite(str(img_path), img_bgr):
+            raise OSError(f"Could not write dataset image: {img_path}")
         h, w = img_bgr.shape[:2]
         _write_yolo_labels(lbl_path, dets, w, h, class_to_id=active_class_to_id)
         records.append({"video_id": vid, "frame_idx": int(frame_idx), "split": split})
