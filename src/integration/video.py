@@ -187,7 +187,7 @@ def _process_frames(session: VideoSession) -> None:
         image = _read_frame(session)
         if image is None:
             break
-        _write_recovered_frames(session)
+        _write_recovered_frames(session, image)
         result = _process_frame(session, image)
         session.runtime.resources.writer.write(result.annotated)
         session.last_annotated = result.annotated.copy()
@@ -224,11 +224,10 @@ def _read_frame(session: VideoSession) -> Any | None:
     return None
 
 
-def _write_recovered_frames(session: VideoSession) -> None:
-    if session.last_annotated is None:
-        return
+def _write_recovered_frames(session: VideoSession, current: Any) -> None:
+    filler = session.last_annotated if session.last_annotated is not None else current
     for _ in range(session.recovered_reads):
-        session.runtime.resources.writer.write(session.last_annotated)
+        session.runtime.resources.writer.write(filler)
     session.recovered_reads = 0
 
 

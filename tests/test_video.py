@@ -330,6 +330,14 @@ class VideoRunnerTests(unittest.TestCase):
                 run_video(self.make_options())
         self.assertIn("1/3 frames", log.output[-1])
 
+    def test_missing_first_frame_preserves_video_duration(self) -> None:
+        self.install_fake_cv2(FakeCV2([(False, None), (True, FakeImage())]))
+        modules = self.make_modules()
+        with patch("src.integration.video.load_modules", return_value=modules):
+            run_video(self.make_options())
+        self.assertEqual(len(self.fake_cv2.writer.frames), 2)
+        self.assertEqual([f.time_ms for f in modules.detector.frames], [40])
+
 
 if __name__ == "__main__":
     unittest.main()
