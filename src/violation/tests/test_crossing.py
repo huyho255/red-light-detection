@@ -150,3 +150,14 @@ class CrossingTest(unittest.TestCase):
             x, y, _, crop = sample(frame().image, box)
             self.assertEqual(crop.shape, (1, 1))
             self.assertEqual((x, y), (int(box[0]), int(box[1])))
+
+    def test_gap_does_not_compare_nonconsecutive_motion_samples(self) -> None:
+        from unittest.mock import patch
+
+        monitor = Monitor(dict(CONFIG, motion_guard=True))
+        monitor.observe(frame(0), [track(56)])
+        monitor.observe(frame(1), [])
+        with patch("src.violation.monitor.contraction", return_value=True) as check:
+            events = monitor.observe(frame(2), [track(42)])
+        self.assertEqual(len(events), 1)
+        check.assert_not_called()

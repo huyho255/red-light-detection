@@ -67,7 +67,10 @@ class Monitor:
         self.video, self.index, self.time = frame.video_id, frame.index, frame.time_ms
         self.signal = self.light.read(frame.image)
         self.line.expire(frame.index)
-        self.samples = {k: v for k, v in self.samples.items() if k in self.line.states}
+        self.samples = {
+            key: previous for key, previous in self.samples.items()
+            if key in self.line.states and self.line.states[key].index == frame.index - 1
+        }
         events = []
         for key, (track, x, y) in unique.items():
             if key in self.emitted:
@@ -75,7 +78,7 @@ class Monitor:
             crossed = self.line.update(key, frame.index, x, y)
             state = self.line.states[key]
             old = self.samples.pop(key, None)
-            if crossed and self.guard and contraction(old, frame.image, track.bbox):
+            if crossed and self.guard and old is not None and contraction(old, frame.image, track.bbox):
                 crossed = False
             if self.guard and state.armed and abs(state.side) < 0.12:
                 self.samples[key] = sample(frame.image, track.bbox)
