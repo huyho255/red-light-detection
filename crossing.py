@@ -55,6 +55,7 @@ class CrossingTracker:
         self.stop_line = stop_line
         self.max_gap = max_gap
         self.approaches: dict[int, Sample] = {}
+        self.latest_frames: dict[int, int] = {}
 
     def expire(self, frame: int) -> None:
         self.approaches = {
@@ -62,11 +63,17 @@ class CrossingTracker:
             if frame - sample.frame <= self.max_gap
         }
 
+        self.latest_frames = {
+            track: latest for track, latest in self.latest_frames.items()
+            if frame - latest <= self.max_gap
+        }
+
     def observe(self, track: int, frame: int, point: Point) -> tuple[Sample, float] | None:
-        previous = self.approaches.get(track)
-        if previous is not None and frame <= previous.frame:
+        latest = self.latest_frames.get(track)
+        if latest is not None and frame <= latest:
             return None
         distance = self.stop_line.distance(point)
+        self.latest_frames[track] = frame
         sample = Sample(frame, point, distance)
         if distance > self.stop_line.margin:
             self.approaches[track] = sample

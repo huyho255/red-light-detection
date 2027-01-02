@@ -47,6 +47,29 @@ class CrossingTests(unittest.TestCase):
         self.assertIsNone(observe(1, 4, (50, 40)))
         self.assertIsNotNone(observe(1, 6, (50, 40)))
 
+    def test_old_crossing_after_a_neutral_sample_is_ignored(self) -> None:
+        observe = self.tracker.observe
+        self.assertIsNone(observe(5, 0, (50, 60)))
+        self.assertIsNone(observe(5, 2, (50, 49)))
+        self.assertIsNone(observe(5, 1, (50, 45)))
+        before, _ = observe(5, 3, (50, 45))
+        self.assertEqual(before.frame, 0)
+
+    def test_duplicate_after_a_crossing_cannot_rearm_the_track(self) -> None:
+        observe = self.tracker.observe
+        self.assertIsNone(observe(4, 0, (50, 60)))
+        self.assertIsNotNone(observe(4, 1, (50, 45)))
+        self.assertIsNone(observe(4, 1, (50, 60)))
+        self.assertIsNone(observe(4, 2, (50, 45)))
+        self.assertIsNone(observe(4, 3, (50, 60)))
+        self.assertIsNotNone(observe(4, 4, (50, 45)))
+
+    def test_expire_removes_timestamp_metadata_for_inactive_tracks(self) -> None:
+        self.tracker.observe(4, 1, (50, 50))
+        self.tracker.observe(5, 2, (50, 50))
+        self.tracker.expire(5)
+        self.assertEqual(self.tracker.latest_frames, {5: 2})
+
     def test_invalid_line_cannot_disable_crossing_detection(self) -> None:
         for margin in (-1, float("nan"), float("inf")):
             with self.assertRaises(ValueError):
