@@ -120,13 +120,16 @@ class LostTrackMemory:
 
         track_hists = [extract_hsv_hist(image_bgr, tr.bbox) for tr in resolved]
         new_indices = [idx for idx, tr in enumerate(resolved) if tr.track_id not in self.seen_ids]
+        recovered_prev: dict[int, dict] = {
+            tr.track_id: self.lost_state.pop(tr.track_id)
+            for tr in resolved if tr.track_id in self.lost_state
+        }
         lost_items = [
             (lid, st)
             for lid, st in self.lost_state.items()
             if 1 <= frame_idx - st["frame_idx"] <= self.max_age
         ]
 
-        recovered_prev: dict[int, dict] = {}
         if lost_items and new_indices:
             cost = np.full((len(lost_items), len(new_indices)), 100.0, dtype=np.float64)
             for i, (_, st) in enumerate(lost_items):

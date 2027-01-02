@@ -36,6 +36,18 @@ class ReidTest(unittest.TestCase):
         self.assertEqual([t.track_id for t in t4], [285])
         self.assertEqual(bridge.id_alias.get(294), 285)
 
+    def test_returning_id_cannot_be_assigned_to_a_neighbour(self) -> None:
+        memory = LostTrackMemory()
+        aliases = {}
+        original = Track(10, "car", (10., 10., 30., 30.), .8)
+        neighbour = Track(11, "car", (12., 10., 32., 30.), .9)
+        for frame_idx, tracks in enumerate(([original], [], [original, neighbour])):
+            actual = memory.stitch_and_update(frame_idx, tracks, 100, 100, aliases)
+        self.assertEqual(actual, [original, neighbour])
+        self.assertNotIn(11, aliases)
+        self.assertNotIn(10, memory.lost_state)
+        self.assertEqual(memory.active_state[10]["hits"], 2)
+
     def test_different_color_neighbor_not_hijacked(self):
         bridge = KinematicTrackerBridge()
         w, h = 1600, 1200
