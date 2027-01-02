@@ -18,7 +18,7 @@ SCHEMA = {
 }
 
 
-def _unique_fields(pairs: list[tuple[str, str]]) -> dict[str, str]:
+def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
     fields = dict(pairs)
     if len(fields) != len(pairs):
         raise ValueError("duplicate signal field")
@@ -60,7 +60,7 @@ def read_signal(
     )
     try:
         with urlopen(request, timeout=timeout) as response:
-            reply = json.load(response)
+            reply = json.load(response, object_pairs_hook=_unique_fields)
             if isinstance(reply, dict) and reply.get("error"):
                 raise ValueError(reply["error"])
             if isinstance(reply, dict) and (

@@ -68,3 +68,8 @@ class OllamaTests(unittest.TestCase):
             self.reply["message"]["content"] = json.dumps({"before": value, "after": "red"})
             with self.assertRaisesRegex(RuntimeError, "unexpected signal color"):
                 self.read()
+
+    def test_duplicate_message_keys_in_outer_response(self) -> None:
+        self.response.read.return_value = b'{"message":{},"message":{}}'
+        with self.assertRaisesRegex(RuntimeError, "duplicate"):
+            read_signal("http://localhost", "gemma", b"a", b"b", 1)
