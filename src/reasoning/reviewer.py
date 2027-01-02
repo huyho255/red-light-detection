@@ -1,5 +1,6 @@
 import logging
 import os
+import sys
 
 from src.contracts import Config, Crossing, Decision, Evidence
 
@@ -78,7 +79,7 @@ def _read_positive_number(config: Config, key: str, default: float) -> float:
     if (
         isinstance(value, bool)
         or not isinstance(value, (int, float))
-        or value <= 0
+        or not 0 < value <= sys.float_info.max
     ):
         raise ValueError(
             f"read_gemma_settings: {key} must be positive number, got {value!r}"
