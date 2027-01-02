@@ -1,0 +1,35 @@
+import json
+import unittest
+from argparse import Namespace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import cv2
+import numpy as np
+
+from detect import Camera, record_crossing
+
+
+class EvidenceTests(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.output = Path(folder.name)
+        self.args = Namespace(output=self.output, gemma_model="demo", ollama_host="http://localhost", timeout=5)
+        self.camera = Camera.load(Path(__file__).resolve().parents[1] / "camera.example.json")
+        self.image = np.zeros((100, 180, 3), np.uint8)
+        mock = patch("detect.read_signal", return_value={"before": "red", "after": "red"})
+        self.read = mock.start()
+        self.addCleanup(mock.stop)
+
+    def record(self, track: int = 7) -> dict:
+        return record_crossing(
+            cv2, self.args, self.camera, self.image, (20, 25, 60, 80), track,
+            "car", (b"first", b"last"), {"before_frame": 3, "after_frame": 6},
+        )
+
+    def test_two_red_crops_produce_a_candidate(self) -> None:
+        event = self.record()
+        self.assertEqual(event["status"], "red_light_candidate")
+        self.assertEqual(event["signal"], self.read.return_value)
