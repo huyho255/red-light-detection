@@ -34,3 +34,12 @@ class PipelineTests(unittest.TestCase):
         self.modules.reviewer.evaluate.return_value = Decision("bad", "clear", "ok", False)
         with self.assertRaises(ValueError):
             analyze_frames([self.frame], self.modules)
+
+    def test_stale_crossing_never_reaches_reviewer(self) -> None:
+        frame = Frame("next", 1, 40, object())
+        self.modules.reviewer.evaluate.return_value = Decision(
+            self.event.event_id, "clear", "ok", False
+        )
+        with self.assertRaisesRegex(ValueError, "frame"):
+            analyze_frames([frame], self.modules)
+        self.modules.reviewer.evaluate.assert_not_called()

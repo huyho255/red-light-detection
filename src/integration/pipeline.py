@@ -25,6 +25,10 @@ def analyze_frames(frames: Iterable[Frame], modules: Modules) -> list[Decision]:
     for frame in frames:
         tracks = modules.detector.detect(frame)
         for crossing in modules.monitor.observe(frame, tracks):
+            if (crossing.video_id, crossing.index, crossing.time_ms) != (
+                frame.video_id, frame.index, frame.time_ms
+            ):
+                raise ValueError("crossing does not match the current frame")
             decisions.append(review_crossing(crossing, modules))
     return decisions
 
