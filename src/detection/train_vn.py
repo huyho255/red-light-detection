@@ -40,7 +40,6 @@ def _extract_metrics(train_result: Any) -> dict[str, Any]:
 
 
 def _find_trained_weights(
-    project_dir: Path,
     train_result: Any,
     model: Any,
 ) -> Path | None:
@@ -49,7 +48,6 @@ def _find_trained_weights(
         save_dir = getattr(owner, "save_dir", None)
         if isinstance(save_dir, (str, Path)) and str(save_dir).strip():
             search_dirs.append(Path(save_dir))
-    search_dirs.append(project_dir / "vn_finetune")
 
     for run_dir in search_dirs:
         for fname in ("best.pt", "last.pt"):
@@ -106,12 +104,12 @@ def train_yolo_vn(
         workers=workers,
         project=str(project_dir),
         name="vn_finetune",
-        exist_ok=True,
+        exist_ok=False,
         plots=False,
         verbose=False,
     )
 
-    trained_weights = _find_trained_weights(project_dir, train_result, model)
+    trained_weights = _find_trained_weights(train_result, model)
     if trained_weights is not None:
         shutil.copy2(trained_weights, out_weights)
     else:

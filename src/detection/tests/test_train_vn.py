@@ -297,6 +297,24 @@ class TrainVNTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 train_yolo_vn(data_yaml, "yolo26n.pt", out_weights, imgsz=500)
 
+    def test_training_never_exports_weights_from_previous_run(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data_yaml = root / "data.yaml"
+            data_yaml.write_text("path: .", encoding="utf-8")
+            out_weights = root / "model.pt"
+            stale = root / "runs" / "vn_finetune" / "weights" / "best.pt"
+            stale.parent.mkdir(parents=True)
+            stale.write_bytes(b"previous-run")
+            model = Mock(trainer=None)
+            model.train.return_value = {"metrics/mAP50(B)": 0.7}
+            model.save.side_effect = lambda path: Path(path).write_bytes(b"new-run")
+            with patch("src.detection.train_vn.create_yolo", return_value=model):
+                train_yolo_vn(data_yaml, "base.pt", out_weights)
+            self.assertEqual(out_weights.read_bytes(), b"new-run")
+            self.assertFalse(model.train.call_args.kwargs["exist_ok"])
+            self.assertEqual(stale.read_bytes(), b"previous-run")
+
     def test_build_vn_dataset_preserves_coco_ids(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
