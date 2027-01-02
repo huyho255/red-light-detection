@@ -131,6 +131,8 @@ def validate_evidence(evidence: object) -> Evidence:
 
 
 class Reviewer:
+    """Review crossings, consulting Gemma only for red signals."""
+
     def __init__(self, config: Config) -> None:
         self._is_gemma_enabled = read_use_gemma(config)
         self._settings = read_gemma_settings(config)
