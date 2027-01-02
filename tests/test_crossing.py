@@ -24,6 +24,23 @@ class CrossingTests(unittest.TestCase):
         self.assertAlmostEqual(fraction, 2 / 3)
         self.assertIsNone(observe(1, 3, (50, 40)))
 
+    def test_neutral_and_unarmed_observations_need_no_crossing_sample(self) -> None:
+        from unittest.mock import patch
+        from crossing import Sample
+
+        observe = self.tracker.observe
+        with patch("crossing.Sample", wraps=Sample) as make_sample:
+            self.assertIsNone(observe(1, 0, (50, 40)))
+            self.assertIsNone(observe(1, 1, (50, 49)))
+            self.assertEqual(make_sample.call_count, 0)
+            self.assertIsNone(observe(1, 2, (50, 60)))
+            self.assertIsNone(observe(1, 3, (50, 51)))
+            self.assertEqual(make_sample.call_count, 1)
+            self.assertIsNotNone(observe(1, 4, (50, 40)))
+            self.assertEqual(make_sample.call_count, 2)
+            self.assertIsNone(observe(1, 5, (50, 40)))
+            self.assertEqual(make_sample.call_count, 2)
+
     def test_expiry_rejects_only_stale_tracks(self) -> None:
         self.tracker.observe(1, 0, (40, 60))
         self.tracker.observe(2, 1, (60, 60))
