@@ -1,0 +1,28 @@
+import json
+import unittest
+from base64 import b64decode
+from unittest.mock import patch
+
+from gemma import read_signal
+
+
+class OllamaTests(unittest.TestCase):
+    def setUp(self) -> None:
+        mock = patch("gemma.urlopen")
+        self.send = mock.start()
+        self.addCleanup(mock.stop)
+        self.response = self.send.return_value.__enter__.return_value
+        self.colors = {"before": "yellow", "after": "unknown"}
+        self.reply = {"message": {"content": json.dumps(self.colors)}, "done": True}
+
+    def read(self, host: str = "http://localhost:11434/") -> dict[str, str]:
+        self.response.read.return_value = json.dumps(self.reply).encode()
+        return read_signal(host, "gemma", b"before", b"after", 2.5)
+
+    def payload(self) -> dict:
+        return json.loads(self.send.call_args.args[0].data)
+
+    def test_ollama_request_keeps_crop_order(self) -> None:
+        self.read()
+        message, = self.payload()["messages"]
+        self.assertEqual([b64decode(item) for item in message["images"]], [b"before", b"after"])
