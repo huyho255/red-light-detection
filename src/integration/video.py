@@ -237,6 +237,10 @@ def _process_frame(session: VideoSession, image: Any) -> ProcessedFrame:
     tracks = session.modules.detector.detect(frame)
     crossings = session.modules.monitor.observe(frame, tracks)
     result = ProcessedFrame(frame, tracks, crossings, image.copy())
+    config = session.runtime.config.get("violation", session.runtime.config)
+    if frame.index in config.get("scene_breaks", ()):
+        _finish_pending(session)
+        session.previous_frame = None
     _resolve_pending(session, result)
     _start_pending(session, result)
     _annotate_frame(session, result)

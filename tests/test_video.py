@@ -368,6 +368,16 @@ class VideoRunnerTests(unittest.TestCase):
             run_video(self.make_options())
         self.assertEqual(rectangle.call_args.args[1:3], ((10, 20), (99, 99)))
 
+    def test_reused_id_across_cut_does_not_supply_after_photo(self) -> None:
+        self.config_path.write_text('{"scene_breaks":[2]}', encoding="utf-8")
+        self.install_fake_cv2(FakeCV2([(True, FakeImage()) for _ in range(3)]))
+        modules = self.make_modules({i: [TRACKS[0]] for i in range(3)})
+        with patch("src.integration.video.load_modules", return_value=modules):
+            run_video(self.make_options())
+        evidence, = modules.reviewer.evidence
+        self.assertEqual(len(evidence.images), 2)
+        self.assertTrue(evidence.images[-1].endswith("_crossing.jpg"))
+
 
 if __name__ == "__main__":
     unittest.main()
