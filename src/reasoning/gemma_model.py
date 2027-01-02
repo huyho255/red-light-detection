@@ -46,7 +46,7 @@ def _open_rgb_image(path_text: str) -> Any:
         # Convert into an owned in-memory copy so original files are untouched.
         with Image.open(image_path) as source:
             return source.convert("RGB")
-    except OSError as error:
+    except (OSError, Image.DecompressionBombError) as error:
         raise EvidenceImageError(
             f"evidence image unreadable: {path_text}"
         ) from error
