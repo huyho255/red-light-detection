@@ -1,0 +1,32 @@
+import unittest
+
+from crossing import CrossingTracker, StopLine
+
+
+class CrossingTests(unittest.TestCase):
+    def setUp(self) -> None:
+        line = StopLine((10, 50), (90, 50), (50, 80), margin=2)
+        self.tracker = CrossingTracker(line, max_gap=3)
+
+    def test_only_intersection_inside_segment_counts(self) -> None:
+        for track, x in enumerate((9, 10, 90, 91)):
+            with self.subTest(x=x):
+                self.tracker.observe(track, 1, (x, 60))
+                result = self.tracker.observe(track, 2, (x, 40))
+                self.assertEqual(result is not None, 10 <= x <= 90)
+
+    def test_jitter_keeps_last_approach_and_counts_once(self) -> None:
+        observe = self.tracker.observe
+        self.assertIsNone(observe(1, 0, (50, 60)))
+        self.assertIsNone(observe(1, 1, (50, 49)))
+        before, fraction = observe(1, 2, (50, 45))
+        self.assertEqual(before.frame, 0)
+        self.assertAlmostEqual(fraction, 2 / 3)
+        self.assertIsNone(observe(1, 3, (50, 40)))
+
+    def test_expiry_rejects_only_stale_tracks(self) -> None:
+        self.tracker.observe(1, 0, (40, 60))
+        self.tracker.observe(2, 1, (60, 60))
+        self.tracker.expire(4)
+        self.assertIsNone(self.tracker.observe(1, 4, (40, 40)))
+        self.assertIsNotNone(self.tracker.observe(2, 4, (60, 40)))
