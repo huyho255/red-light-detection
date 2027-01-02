@@ -214,6 +214,7 @@ def _read_frame(session: VideoSession) -> Any | None:
             return image
         session.failed_reads += 1
         session.frame_index += 1
+    session.frame_index -= session.failed_reads
     if session.runtime.resources.frame_count > session.frame_index:
         LOGGER.warning(
             "video ended before its reported frame count: %s/%s frames",

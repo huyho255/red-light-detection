@@ -322,6 +322,14 @@ class VideoRunnerTests(unittest.TestCase):
         self.assertTrue(self.fake_cv2.capture.released)
         self.assertTrue(self.fake_cv2.writer.released)
 
+    def test_truncated_video_reports_actual_position(self) -> None:
+        self.install_fake_cv2(FakeCV2([(True, FakeImage())]))
+        self.fake_cv2.capture.frame_count = 3
+        with patch("src.integration.video.load_modules", return_value=self.make_modules()):
+            with self.assertLogs("src.integration.video", level="WARNING") as log:
+                run_video(self.make_options())
+        self.assertIn("1/3 frames", log.output[-1])
+
 
 if __name__ == "__main__":
     unittest.main()
