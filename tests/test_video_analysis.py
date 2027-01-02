@@ -73,3 +73,9 @@ class VideoTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.analyze_clip()
         self.assertEqual(log.read_bytes(), b"previous")
+
+    def test_unencodable_lamp_crop_stops_before_tracking(self) -> None:
+        with patch.object(cv2, "imencode", return_value=(False, None)):
+            with self.assertRaisesRegex(OSError, "signal crop"):
+                self.analyze_clip()
+        self.model.track.assert_not_called()
