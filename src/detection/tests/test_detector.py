@@ -232,3 +232,8 @@ class DetectorTest(unittest.TestCase):
         self.assertIs(stitch.call_args.kwargs["image_bgr"], f.image)
         self.assertEqual([t.track_id for t in tracks], [3, 15])
         self.assertEqual(d.flow_ids, {3})
+
+    def test_shared_confidence_filters_weak_tracks(self) -> None:
+        with patch("src.detection.detector.load_model", return_value=model([(7, 3, 0.6)])):
+            self.assertEqual(Detector({"confidence": 0.8}).detect(frame()), [])
+        self.assertEqual(Detector({"conf": 0.5, "confidence": 0.8}).conf, 0.5)

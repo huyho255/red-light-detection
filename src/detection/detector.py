@@ -45,7 +45,7 @@ class Detector:
         cfg = config.get("detection", config)
         self.weights = cfg.get("weights", "yolo26n.pt")
         self.tracker = cfg.get("tracker", "bytetrack.yaml")
-        self.conf = cfg.get("conf", 0.35)
+        self.conf = cfg.get("conf", cfg.get("confidence", config.get("confidence", 0.35)))
         self.imgsz = cfg.get("imgsz", 640)
         self.device = cfg.get("device", None)
         self.kinematic_bridge = cfg.get("kinematic_bridge", True)
