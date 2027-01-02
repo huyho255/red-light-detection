@@ -32,3 +32,11 @@ class OllamaTests(unittest.TestCase):
         request = self.send.call_args.args[0]
         self.assertEqual(request.full_url, "https://localhost/proxy/api/chat")
         self.assertEqual(request.get_header("Content-type"), "application/json")
+
+    def test_model_requests_nonstreaming_structured_colors(self) -> None:
+        self.read()
+        payload = self.payload()
+        self.assertFalse(payload["stream"])
+        self.assertEqual(payload["model"], "gemma")
+        self.assertEqual(set(payload["format"]["required"]), {"before", "after"})
+        self.assertFalse(payload["format"]["additionalProperties"])
