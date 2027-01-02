@@ -33,3 +33,8 @@ class EvidenceTests(unittest.TestCase):
         event = self.record()
         self.assertEqual(event["status"], "red_light_candidate")
         self.assertEqual(event["signal"], self.read.return_value)
+
+    def test_phase_changes_require_manual_review(self) -> None:
+        for before, after in [("green", "red"), ("red", "yellow"), ("yellow", "green")]:
+            self.read.return_value = {"before": before, "after": after}
+            self.assertEqual(self.record()["status"], "uncertain")
