@@ -1,6 +1,5 @@
 import argparse
 import csv
-import json
 import logging
 import math
 from dataclasses import dataclass, field
@@ -8,6 +7,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from src.config_io import read_config
 from src.contracts import Config, Crossing, Frame, Track
 from src.integration.pipeline import Modules, load_modules, review_crossing, validate_crossing_frame
 
@@ -102,14 +102,6 @@ class EvidenceShot:
     moment: str
     image: Any
     track: Track
-
-
-def read_config(path: Path) -> Config:
-    with path.open(encoding="utf-8-sig") as config_file:
-        config = json.load(config_file)
-    if not isinstance(config, dict):
-        raise ValueError(f"read_config: expected JSON object in {path}")
-    return config
 
 
 def prepare_output_directory(path: Path) -> Path:

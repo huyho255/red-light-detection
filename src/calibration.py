@@ -136,8 +136,9 @@ class Calibrate(QDialog):
         if path:
             try:
                 from .calibration_profile import camera_profile
+                from .config_io import read_config
 
-                cfg = camera_profile(json.loads(Path(path).read_text(encoding="utf-8-sig")))
+                cfg = camera_profile(read_config(Path(path)))
                 self.tuning = {
                     k: cfg[k]
                     for k in ("min_s", "min_v", "min_ratio", "margin", "max_gap", "pwm_hold", "scene_breaks", "motion_guard")
