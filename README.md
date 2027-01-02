@@ -47,6 +47,53 @@ Timestamp trong CSV tính bằng mili giây từ chỉ số khung hình và FPS 
 Video đầu ra giữ khoảng trống thời gian khi OpenCV bỏ lỡ một khung hình bằng
 cách lặp lại khung hình đã ghi gần nhất nếu còn đọc được các khung hình tiếp theo.
 
+## Đánh giá trên các clip độc lập
+
+`evaluate.py` chỉ tính chỉ số từ CSV đã gán nhãn và đối chiếu thủ công, chạy
+offline với thư viện chuẩn Python. Công cụ **không tự gán nhãn**, không tải
+video lên mạng và không suy ra danh tính xe từ ID tracker.
+
+Chuẩn bị hai CSV UTF-8 có hàng tiêu đề:
+
+- Nhãn thủ công: `video_id,vehicle_id,time_ms,signal,is_positive`.
+  Mỗi lượt qua vạch có một hàng. `signal` là `red`, `green`, `yellow` hoặc
+  `unknown`; `is_positive` bằng `1` nếu người đánh giá xác nhận đây là
+  trường hợp nghi vượt đèn đỏ theo tiêu chí bài tập (tín hiệu phải là `red`),
+  bằng `0` nếu không.
+  Cần xử lý các trường hợp chưa đủ bằng chứng trước khi chốt nhãn nhị phân;
+  không tự cho chúng bằng `0`.
+- Dự đoán: `video_id,vehicle_id,time_ms,verdict`.
+  Giữ mọi hàng của `events.csv`, kể cả `review` và sự kiện trùng. Đối chiếu
+  từng xe với video gốc và vị trí để gán mã `vehicle_id` ẩn danh chung với
+  nhãn; sự kiện không có đối ứng nhận mã riêng. Đặt `video_id` ổn định cho
+  mỗi clip, vì CLI tạo ID mới mỗi lần chạy. ID tracker thô không phải nhãn xe.
+
+Cả hai file dùng thời gian nguyên không âm tính bằng mili giây từ đầu clip
+và cùng danh mục clip. Chốt dung sai trước khi xem kết quả, chẳng hạn giá
+trị `match_tolerance_ms` trong cấu hình đã dùng:
+
+```bash
+python evaluate.py --labels runs/eval/labels.csv \
+    --predictions runs/eval/predictions.csv --tolerance-ms 500
+```
+
+Ghép một-một trong từng cặp (video, xe), tối đa số cặp trong dung sai rồi
+tối thiểu tổng sai lệch thời điểm; không dùng verdict để chọn cặp.
+Chỉ `candidate` là dự đoán dương: TP là candidate ghép với nhãn dương, FP
+là candidate còn lại, FN là nhãn dương không ghép với candidate. Vì thế
+`review` không được bỏ khỏi phép tính. Báo precision, recall, F1 và tỷ lệ
+review dưới dạng 0–1; tỷ lệ review lấy toàn bộ dự đoán làm mẫu số.
+`timestamp_mae_ms` là trung bình sai lệch tuyệt đối trên các cặp đã ghép.
+Giá trị không xác định do mẫu số bằng 0 được ghi `null`, không ghi 100%.
+Các chỉ số hàng trong `matches`, `unmatched_labels` và
+`unmatched_predictions` bắt đầu từ 0, không tính hàng tiêu đề CSV.
+
+Dùng cùng bộ nhãn và dung sai cho hai lần chạy bật/tắt Gemma. Lưu nhãn và
+kết quả đánh giá cục bộ, không đưa biển số, mặt người hay video riêng tư
+vào Git. Cần tự thực hiện việc đánh giá clip chưa tinh chỉnh, đo FPS kèm
+phần cứng và phân tích lỗi theo yêu cầu trong `AGENTS.md`; các test
+tổng hợp của công cụ không thay thế kết quả thực nghiệm.
+
 ## Bản thử nghiệm độc lập với Ollama
 
 `detect.py` dùng `camera.example.json` và chạy độc lập với khung T06.
