@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 import cv2
 import numpy as np
@@ -26,6 +27,30 @@ class OcclusionTest(unittest.TestCase):
     def prime(self, **kw):
         for i in range(4):
             self.assertEqual(self.step(i, visible=True, **kw), [])
+
+    def test_incomplete_optical_flow_estimates_are_not_tracks(self) -> None:
+        gray = np.zeros((260, 260), dtype=np.uint8)
+        points = np.arange(40, dtype=np.float32).reshape(20, 1, 2)
+        status = np.ones((20, 1), dtype=np.uint8)
+        valid = (points, status, None)
+        for calls in (
+            [(None, None, None)],
+            [(points, None, None)],
+            [valid, (None, None, None)],
+            [valid, (points, None, None)],
+        ):
+            with (
+                self.subTest(calls=len(calls)),
+                patch("cv2.goodFeaturesToTrack", return_value=points),
+                patch("cv2.calcOpticalFlowPyrLK", side_effect=calls),
+            ):
+                self.assertIsNone(follow(gray, gray, self.back))
+        with (
+            patch("cv2.goodFeaturesToTrack", return_value=points),
+            patch("cv2.calcOpticalFlowPyrLK", return_value=valid),
+            patch("cv2.estimateAffinePartial2D", return_value=(np.eye(2, 3), None)),
+        ):
+            self.assertIsNone(follow(gray, gray, self.back))
 
     def test_recover_moving_bike_and_expire(self):
         self.prime()

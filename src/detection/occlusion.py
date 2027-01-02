@@ -31,7 +31,11 @@ def follow(image, gray, track, occluder_boxes=()):
     if pts is None or len(pts) < 12:
         return None
     fwd, ok, _ = cv2.calcOpticalFlowPyrLK(image, gray, pts, None)
+    if fwd is None or ok is None:
+        return None
     back, rev, _ = cv2.calcOpticalFlowPyrLK(gray, image, fwd, None)
+    if back is None or rev is None:
+        return None
     good = (ok & rev).ravel().astype(bool) & (
         np.linalg.norm((back - pts)[:, 0], axis=1) < 1.5
     )
@@ -40,7 +44,7 @@ def follow(image, gray, track, occluder_boxes=()):
     mat, inliers = cv2.estimateAffinePartial2D(
         pts[good], fwd[good], ransacReprojThreshold=3
     )
-    if mat is None or inliers.sum() < max(10, good.sum() * 0.75):
+    if mat is None or inliers is None or inliers.sum() < max(10, good.sum() * 0.75):
         return None
     if not 0.80 <= mat[0, 0] <= 1.08 or abs(mat[1, 0]) > 0.12:
         return None
