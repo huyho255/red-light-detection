@@ -62,3 +62,9 @@ class OllamaTests(unittest.TestCase):
         with self.assertRaises(RuntimeError) as error:
             self.read()
         self.assertIsInstance(error.exception.__cause__, json.JSONDecodeError)
+
+    def test_unsupported_signal_values_are_not_coerced(self) -> None:
+        for value in ("RED", None, 0, ["red"]):
+            self.reply["message"]["content"] = json.dumps({"before": value, "after": "red"})
+            with self.assertRaisesRegex(RuntimeError, "unexpected signal color"):
+                self.read()
