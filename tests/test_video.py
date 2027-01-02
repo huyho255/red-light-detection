@@ -351,6 +351,18 @@ class VideoRunnerTests(unittest.TestCase):
         self.assertFalse(any((self.output_path / "evidence").iterdir()))
         self.assertEqual(modules.reviewer.evidence, [])
 
+    def test_no_track_frames_do_not_copy_unused_raw_images(self) -> None:
+        self.install_fake_cv2(FakeCV2([(True, FakeImage()) for _ in range(3)]))
+        modules = self.make_modules({0: [TRACKS[0]], 2: [TRACKS[1]]})
+        with (
+            patch("src.integration.video.load_modules", return_value=modules),
+            patch.object(FakeImage, "copy", autospec=True, side_effect=FakeImage.copy) as copy,
+        ):
+            run_video(self.make_options())
+        self.assertEqual(len(self.fake_cv2.writer.frames), 3)
+        self.assertEqual(copy.call_count, 5)
+        self.assertEqual(modules.reviewer.evidence, [])
+
     def test_empty_event_list_writes_header_only(self) -> None:
         self.install_fake_cv2(FakeCV2([(True, FakeImage()), (True, FakeImage())]))
         modules = self.make_modules({0: [TRACKS[0]], 1: []})
@@ -429,6 +441,7 @@ class VideoRunnerTests(unittest.TestCase):
         )
         self.assertEqual([frame.index for frame in second_modules.detector.frames], [0])
         self.assertEqual(len(first_writer.frames), 3)
+        self.assertIs(first_writer.frames[1], first_writer.frames[0])
         self.assertEqual(len(self.fake_cv2.writer.frames), 1)
         self.assertNotEqual(first_video_id, second_config["video_id"])
         self.assertFalse(module_runs[0].reviewer.evidence)

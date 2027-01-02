@@ -192,14 +192,18 @@ def _process_frames(session: VideoSession) -> None:
         _write_recovered_frames(session, image)
         result = _process_frame(session, image)
         session.runtime.resources.writer.write(result.annotated)
-        session.last_annotated = result.annotated.copy()
-        session.previous_frame = PreviousFrame(
-            result.frame.index,
-            image.copy(),
-            {track.track_id: track for track in result.tracks},
+        session.last_annotated = result.annotated
+        # Only a tracked vehicle can contribute a before shot.
+        session.previous_frame = (
+            PreviousFrame(
+                result.frame.index,
+                image.copy(),
+                {track.track_id: track for track in result.tracks},
+            )
+            if result.tracks else None
         )
         session.frame_index += 1
-    if session.previous_frame is None:
+    if session.last_annotated is None:
         raise OSError("no decodable video frames")
     _finish_pending(session)
 
