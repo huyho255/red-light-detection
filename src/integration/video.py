@@ -339,8 +339,8 @@ def _finish_pending(session: VideoSession) -> None:
 def _draw_box(session: VideoSession, image: Any, track: Track) -> None:
     height, width = image.shape[:2]
     left, top, right, bottom = track.bbox
-    first = (max(0, round(left)), max(0, round(top)))
-    second = (min(width - 1, round(right)), min(height - 1, round(bottom)))
+    first = (max(0, math.floor(left)), max(0, math.floor(top)))
+    second = (min(width - 1, math.ceil(right) - 1), min(height - 1, math.ceil(bottom) - 1))
     session.runtime.resources.cv2.rectangle(image, first, second, BOX_COLOR, 2)
 
 

@@ -380,6 +380,16 @@ class VideoRunnerTests(unittest.TestCase):
         self.assertEqual(line.call_args.args[1:3], ((20, 30), (90, 40)))
         rectangle.assert_called_once()
 
+    def test_edge_vehicle_box_draws_only_covered_pixel_bounds(self) -> None:
+        self.install_fake_cv2(FakeCV2([(True, FakeImage())]))
+        edge = Track(7, "car", (99.6, 96.6, 100, 99), 0.9)
+        with (
+            patch("src.integration.video.load_modules", return_value=self.make_modules({0: [edge]})),
+            patch.object(self.fake_cv2, "rectangle") as rectangle,
+        ):
+            run_video(self.make_options())
+        self.assertEqual(rectangle.call_args.args[1:3], ((99, 96), (99, 98)))
+
     def test_roi_excludes_pixels_outside_sample(self) -> None:
         self.config_path.write_text('{"light_roi":[0.1,0.2,1,1]}', encoding="utf-8")
         self.install_fake_cv2(FakeCV2([(True, FakeImage())]))
