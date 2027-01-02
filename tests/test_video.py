@@ -206,31 +206,61 @@ class VideoRunnerTests(unittest.TestCase):
 
     def test_bad_fps_and_unreadable_file_release_capture(self) -> None:
         self.fake_cv2.capture.fps = 0
-        with self.assertRaisesRegex(ValueError, "FPS"):
+        with (
+            patch("src.integration.video.load_modules", return_value=self.make_modules()),
+            self.assertRaisesRegex(ValueError, "FPS"),
+        ):
             run_video(self.make_options())
         self.assertTrue(self.fake_cv2.capture.released)
 
         self.output_path = self.root / "bad-open"
         self.install_fake_cv2(FakeCV2(opened=False))
-        with self.assertRaisesRegex(OSError, "cannot open"):
+        with (
+            patch("src.integration.video.load_modules", return_value=self.make_modules()),
+            self.assertRaisesRegex(OSError, "cannot open"),
+        ):
             run_video(self.make_options())
         self.assertTrue(self.fake_cv2.capture.released)
 
         self.output_path = self.root / "bad-writer"
         self.install_fake_cv2(FakeCV2(writer_opened=False))
-        with self.assertRaisesRegex(OSError, "cannot create"):
+        with (
+            patch("src.integration.video.load_modules", return_value=self.make_modules()),
+            self.assertRaisesRegex(OSError, "cannot create"),
+        ):
             run_video(self.make_options())
         self.assertTrue(self.fake_cv2.capture.released)
         self.assertTrue(self.fake_cv2.writer.released)
 
     def test_retry_same_output_after_unreadable_input(self) -> None:
         self.install_fake_cv2(FakeCV2(opened=False))
-        with self.assertRaisesRegex(OSError, "cannot open"):
+        with (
+            patch("src.integration.video.load_modules", return_value=self.make_modules()),
+            self.assertRaisesRegex(OSError, "cannot open"),
+        ):
             run_video(self.make_options())
         self.install_fake_cv2(FakeCV2([(True, FakeImage())]))
         with patch("src.integration.video.load_modules", return_value=self.make_modules()):
             self.assertEqual(run_video(self.make_options()), self.output_path)
         self.assertEqual(len(self.fake_cv2.writer.frames), 1)
+
+    def test_retry_after_invalid_camera_config_leaves_no_video_file(self) -> None:
+        self.install_fake_cv2(FakeCV2([(True, FakeImage())]))
+
+        def open_writer(path: str, *_args: Any) -> FakeWriter:
+            Path(path).write_bytes(b"video header")
+            return self.fake_cv2.writer
+
+        with (
+            patch("src.integration.video.load_modules", side_effect=KeyError("stop_line")),
+            patch.object(self.fake_cv2, "VideoWriter", side_effect=open_writer),
+            self.assertRaisesRegex(ValueError, "camera configuration.*stop_line"),
+        ):
+            run_video(self.make_options())
+        self.assertFalse((self.output_path / "annotated.mp4").exists())
+
+        with patch("src.integration.video.load_modules", return_value=self.make_modules()):
+            self.assertEqual(run_video(self.make_options()), self.output_path)
 
     def test_multi_vehicle_csv_video_and_ordered_evidence(self) -> None:
         frame_reads = [(True, FakeImage()) for _ in range(3)]
@@ -444,6 +474,7 @@ class VideoRunnerTests(unittest.TestCase):
     def test_writer_finalized_when_open_fails_and_capture_release_raises(self) -> None:
         self.install_fake_cv2(FakeCV2(writer_opened=False))
         with (
+            patch("src.integration.video.load_modules", return_value=self.make_modules()),
             patch.object(
                 self.fake_cv2.capture, "release", side_effect=OSError("release failed")
             ),

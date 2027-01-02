@@ -164,10 +164,14 @@ def run_video(options: VideoOptions) -> Path:
     video_id = uuid4().hex
     config["video_id"] = video_id
     output_directory = prepare_output_directory(options.output)
+    try:
+        modules = load_modules(config)
+    except (KeyError, TypeError) as error:
+        raise ValueError(f"run_video: invalid camera configuration: {error}") from error
     resources = open_video(options.video, output_directory)
     runtime = VideoRuntime(options, config, resources, output_directory, video_id)
     try:
-        return _run_open_video(runtime)
+        return _run_open_video(runtime, modules)
     finally:
         try:
             resources.capture.release()
@@ -175,8 +179,7 @@ def run_video(options: VideoOptions) -> Path:
             resources.writer.release()
 
 
-def _run_open_video(runtime: VideoRuntime) -> Path:
-    modules = load_modules(runtime.config)
+def _run_open_video(runtime: VideoRuntime, modules: Modules) -> Path:
     (runtime.output_directory / EVIDENCE_DIRECTORY_NAME).mkdir(exist_ok=True)
     csv_path = runtime.output_directory / OUTPUT_CSV_NAME
     with csv_path.open("w", encoding="utf-8", newline="") as csv_file:
