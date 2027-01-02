@@ -95,6 +95,7 @@ def context_decision(crossing: Crossing, context: str, reason: str) -> Decision:
 
 
 def fallback_decision(crossing: Crossing, cause: str) -> Decision:
+    cause = cause[:MAX_REASON_CHARS]
     summary = (
         f"red signal; Gemma review unavailable ({cause}); needs human review"
     )
