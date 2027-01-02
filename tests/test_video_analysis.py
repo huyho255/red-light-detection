@@ -95,3 +95,9 @@ class VideoTests(unittest.TestCase):
         event, = self.log()
         self.assertEqual(event["video_seconds"], 0.05)
         self.assertEqual((event["before_frame"], event["after_frame"]), (0, 1))
+
+    def test_invalid_frame_gap_before_expensive_model_loading(self) -> None:
+        self.capture.get.return_value = 1
+        with self.assertRaisesRegex(ValueError, "max_gap_seconds"):
+            self.analyze_clip()
+        self.yolo.assert_not_called()

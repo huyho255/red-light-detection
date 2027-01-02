@@ -132,15 +132,15 @@ def analyze(cv2, capture, first_frame, camera, args) -> dict[str, int]:
     fps = capture.get(cv2.CAP_PROP_FPS)
     if not isfinite(fps) or fps <= 0:
         raise ValueError("could not determine video frame rate")
+    max_gap = floor(camera.max_gap_seconds * fps)
+    if max_gap < 1:
+        raise ValueError("max_gap_seconds must cover at least one video frame")
     model = YOLO(args.weights)
     classes = [key for key, name in model.names.items() if name in VEHICLES]
     if not classes:
         raise ValueError("YOLO weights must include at least one supported vehicle class")
 
     stop_line = StopLine(camera.start, camera.end, camera.approach, camera.margin)
-    max_gap = floor(camera.max_gap_seconds * fps)
-    if max_gap < 1:
-        raise ValueError("max_gap_seconds must cover at least one video frame")
     tracker = CrossingTracker(stop_line, max_gap)
     args.output.mkdir(parents=True, exist_ok=False)
     counts = dict.fromkeys(("red_light_candidate", "non_red", "uncertain", "inference_error"), 0)
