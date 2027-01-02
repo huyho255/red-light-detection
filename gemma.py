@@ -53,7 +53,10 @@ def read_signal(
     )
     try:
         with urlopen(request, timeout=timeout) as response:
-            content = json.load(response)["message"]["content"]
+            reply = json.load(response)
+            if isinstance(reply, dict) and reply.get("error"):
+                raise ValueError(reply["error"])
+            content = reply["message"]["content"]
         signal = json.loads(content, object_pairs_hook=_unique_fields)
         if not isinstance(signal, dict) or set(signal) != {"before", "after"}:
             raise ValueError("expected before and after")

@@ -22,3 +22,11 @@ class SignalTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(RuntimeError, "duplicate signal field"):
                 read_signal("http://localhost", "gemma", b"a", b"b", 1)
+
+    def test_model_error_preserves_diagnostic(self) -> None:
+        with patch("gemma.urlopen") as request:
+            request.return_value.__enter__.return_value.read.return_value = (
+                b'{"error":"model unavailable"}'
+            )
+            with self.assertRaisesRegex(RuntimeError, "model unavailable"):
+                read_signal("http://localhost", "gemma", b"a", b"b", 1)
