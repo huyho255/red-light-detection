@@ -55,9 +55,9 @@ class TrafficLight:
         self.pwm_missing = 0
 
     def _read_raw(self, image):
+        check_image(image)
         self.conflict = False
         self.dark = False
-        check_image(image)
         h, w = image.shape[:2]
         x, y, r, b = [round(n * k) for n, k in zip(self.roi, (w, h, w, h))]
         if x >= r or y >= b:

@@ -103,6 +103,17 @@ class ColorTest(unittest.TestCase):
         image.reshape(-1, 3)[6] = 0
         self.assertEqual(light.read(image), "unknown")
 
+    def test_invalid_frame_preserves_last_signal_diagnostics(self) -> None:
+        light = TrafficLight(CONFIG)
+        mixed = frame().image
+        mixed[:15] = GREEN
+        dark = frame(color=(0, 0, 0)).image
+        for image, expected in ((mixed, ("mixed", False)), (dark, ("unknown", True))):
+            light.read(image)
+            with self.assertRaises(ValueError):
+                light.read(None)
+            self.assertEqual((light.source, light.dark), expected)
+
     def test_reset_clears_dark_frame_diagnostic(self) -> None:
         light = TrafficLight(CONFIG)
         light.read(frame(color=(0, 0, 0)).image)
