@@ -19,8 +19,12 @@ Nhánh `main` tổng hợp các module dùng chung kiểu dữ liệu trong
 
 Sau khi cài `requirements.txt`, chạy `bash scripts/check.sh` từ thư mục gốc.
 Chạy `bash scripts/check.sh full` để kiểm tra thêm
-luồng xử lý từ phát hiện xe đến kết luận sự kiện. Bài kiểm tra này mô phỏng
-đầu ra YOLO. Các thư viện để chạy Gemma qua Transformers nằm trong
+luồng xử lý từ phát hiện xe đến kết luận sự kiện. Với Gemma tắt, một xe qua
+vạch khi đèn đỏ cho `candidate`, đèn xanh cho `clear`; đèn vàng hoặc ảnh đèn
+không đọc được cho `review`, không mặc định xem là vi phạm. Khác với
+`detect.py` bên dưới, đây là kết quả của pipeline T06. Bài kiểm tra mô phỏng
+đầu ra YOLO, không đo độ chính xác trên video thực. Các thư viện để chạy Gemma
+qua Transformers nằm trong
 `requirements-gemma.txt`.
 
 ## Chạy pipeline T06 trên video

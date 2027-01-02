@@ -7,7 +7,7 @@ import numpy as np
 from src.contracts import Frame, Track
 from src.integration.pipeline import analyze_frames, load_modules
 
-CONFIG = Path("configs/config.json")
+CONFIG = Path(__file__).resolve().parents[1] / "configs" / "config.json"
 POSITIONS = (80, 70, 60, 40, 30, 20)
 
 
@@ -37,9 +37,15 @@ class SystemCheck(unittest.TestCase):
             [("demo:7:3", "candidate"), ("demo:8:5", "clear")],
         )
 
-    def test_three_modules(self) -> None:
-        for color, verdict in [((0, 0, 255), "candidate"), ((0, 255, 0), "clear")]:
-            with self.subTest(verdict=verdict):
+    def test_signal_colors_reach_the_correct_review_queue(self) -> None:
+        cases = (
+            ("red", (0, 0, 255), "candidate"),
+            ("green", (0, 255, 0), "clear"),
+            ("yellow", (0, 255, 255), "review"),
+            ("dark", (0, 0, 0), "review"),
+        )
+        for signal, color, verdict in cases:
+            with self.subTest(signal=signal):
                 modules = load_modules(json.loads(CONFIG.read_text(encoding="utf-8")))
                 modules.detector.infer = synthetic_inference
                 frames = [build_frame(index, color) for index in range(len(POSITIONS))]
