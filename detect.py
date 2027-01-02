@@ -13,6 +13,13 @@ from gemma import read_signal
 VEHICLES = {"car", "motorcycle", "bus", "truck"}
 
 
+def _camera_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate camera configuration key")
+    return fields
+
+
 def coordinates(value: object, count: int, name: str) -> tuple[float, ...]:
     if not isinstance(value, list) or len(value) != count or any(
         type(item) not in (int, float) or not 0 <= item <= 1 for item in value
@@ -32,7 +39,9 @@ class Camera:
 
     @classmethod
     def load(cls, path: Path) -> "Camera":
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        data = json.loads(
+            path.read_text(encoding="utf-8-sig"), object_pairs_hook=_camera_fields
+        )
         if not isinstance(data, dict):
             raise ValueError("camera config must be a JSON object")
         line = data.get("stop_line")
