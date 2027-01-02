@@ -94,6 +94,9 @@ class TrafficLight:
         hue, sat, val = cv2.split(cv2.cvtColor(image[y:b, x:r], cv2.COLOR_BGR2HSV))
         bright = val >= self.v
         self.dark = np.count_nonzero(bright) / bright.size < self.ratio
+        # Every accepted color pixel is bright, so no hit can reach min_ratio.
+        if self.dark:
+            return "unknown"
         active = (sat >= self.s) & bright
         hits = self._color_hits(hue, active)
         self.conflict = len(hits) > 1

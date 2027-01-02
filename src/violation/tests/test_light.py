@@ -75,6 +75,23 @@ class ColorTest(unittest.TestCase):
         self.assertEqual(tl.read(frame(color=(0, 255, 255)).image), "yellow")
         self.assertEqual(tl.read(dark), "unknown")
 
+    def test_pwm_hold_respects_exact_bright_pixel_threshold(self) -> None:
+        light = TrafficLight(dict(CONFIG, light_roi=[0, 0, 1, 1], min_ratio=0.25, pwm_hold=2))
+        image = np.zeros((2, 4, 3), np.uint8)
+        image[0, :2] = RED
+        self.assertEqual(light.read(image), "red")
+        image[:] = 0
+        image[0, 0] = (255, 255, 255)
+        self.assertEqual(light.read(image), "red")
+        self.assertTrue(light.dark)
+        self.assertEqual(light.source, "held")
+        # Exactly 2 of 8 bright pixels cancel the hold, even with no recognized hue.
+        image[0, 1] = (255, 255, 255)
+        self.assertEqual(light.read(image), "unknown")
+        self.assertFalse(light.dark)
+        self.assertFalse(light.conflict)
+        self.assertEqual(light.source, "unknown")
+
     def test_mixed_cancels_hold(self):
         light = TrafficLight(dict(CONFIG, pwm_hold=2))
         self.assertEqual(light.read(frame().image), "red")
