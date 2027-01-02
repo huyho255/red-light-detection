@@ -53,3 +53,10 @@ class VideoTests(unittest.TestCase):
         self.assertEqual(sum(self.analyze_clip().values()), 0)
         self.assertEqual(self.log(), [])
         self.model.track.assert_called_once()
+
+    def test_tracking_filters_out_pedestrians_and_preserves_ids(self) -> None:
+        self.analyze_clip()
+        options = self.model.track.call_args.kwargs
+        self.assertEqual(options["classes"], [1])
+        self.assertTrue(options["persist"])
+        self.assertEqual(options["tracker"], "bytetrack.yaml")
