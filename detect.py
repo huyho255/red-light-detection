@@ -87,7 +87,7 @@ class Camera:
 def draw_camera(cv2, frame, camera: Camera) -> None:
     height, width = frame.shape[:2]
     start, end, approach = [
-        (round(x * (width - 1)), round(y * (height - 1)))
+        (min(width - 1, round(x * width)), min(height - 1, round(y * height)))
         for x, y in (camera.start, camera.end, camera.approach)
     ]
     cv2.line(frame, start, end, (0, 220, 255), 2)
