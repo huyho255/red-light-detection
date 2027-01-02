@@ -59,11 +59,19 @@ def _open_rgb_image(path_text: str) -> Any:
     from PIL import Image
 
     try:
-        # Convert into an owned in-memory copy so original files are untouched.
         with warnings.catch_warnings():
             # Reject oversized images before allocating their decoded pixels.
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(image_path) as source:
+                # Static RGB evidence already decodes into mutable pixel storage.
+                # Closing the file does not release those loaded pixels.
+                if (
+                    source.mode == "RGB"
+                    and source.format in ("JPEG", "PNG")
+                    and getattr(source, "n_frames", 1) == 1
+                ):
+                    source.load()
+                    return source
                 return source.convert("RGB")
     except (
         OSError, Image.DecompressionBombError, Image.DecompressionBombWarning
