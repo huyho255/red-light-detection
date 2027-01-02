@@ -3,6 +3,7 @@ import math
 from pathlib import Path
 import time
 from typing import Any
+import warnings
 
 from .constants import (
     GEMMA_PROMPT,
@@ -47,9 +48,14 @@ def _open_rgb_image(path_text: str) -> Any:
 
     try:
         # Convert into an owned in-memory copy so original files are untouched.
-        with Image.open(image_path) as source:
-            return source.convert("RGB")
-    except (OSError, Image.DecompressionBombError) as error:
+        with warnings.catch_warnings():
+            # Reject oversized images before allocating their decoded pixels.
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(image_path) as source:
+                return source.convert("RGB")
+    except (
+        OSError, Image.DecompressionBombError, Image.DecompressionBombWarning
+    ) as error:
         raise EvidenceImageError(
             f"evidence image unreadable: {path_text}"
         ) from error
