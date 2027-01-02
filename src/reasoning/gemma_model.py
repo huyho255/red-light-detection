@@ -29,7 +29,7 @@ class GemmaSettings:
 
 def load_evidence_images(paths: tuple[str, ...], bbox: Bbox) -> list[Any]:
     count = len(paths)
-    if count < MIN_EVIDENCE_IMAGES or count > MAX_EVIDENCE_IMAGES:
+    if not MIN_EVIDENCE_IMAGES <= count <= MAX_EVIDENCE_IMAGES:
         raise EvidenceImageError(
             f"load_evidence_images: expected {MIN_EVIDENCE_IMAGES}-"
             f"{MAX_EVIDENCE_IMAGES} images, got {count}"
