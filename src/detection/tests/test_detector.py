@@ -263,3 +263,14 @@ class DetectorTest(unittest.TestCase):
             detector.detect(frame(4))
             self.assertIsNot(detector.occlusion, previous)
             self.assertEqual(load.call_count, 2)
+
+    def test_incompatible_weights_do_not_look_like_an_empty_road(self) -> None:
+        weights = model()
+        weights.names = {0: "person"}
+        with patch("src.detection.detector.load_model", return_value=weights):
+            detector = Detector({})
+            with self.assertLogs("src.detection.detector", level="WARNING") as warnings:
+                self.assertEqual(detector.detect(frame()), [])
+                self.assertEqual(detector.detect(frame(1)), [])
+            self.assertEqual(len(warnings.output), 1)
+            self.assertIn("vehicle", warnings.output[0])

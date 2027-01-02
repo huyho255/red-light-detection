@@ -1,3 +1,5 @@
+import logging
+
 import numpy as np
 from src.contracts import Frame, Track
 from .tracking import KinematicTrackerBridge, collect, collect_unconfirmed
@@ -138,6 +140,8 @@ class Detector:
             self.names = names if isinstance(names, dict) else dict(enumerate(names))
             self.classes = [i for i, name in self.names.items() if name in VEHICLES]
             self.bridge.reset()
+            if not self.classes:
+                logging.getLogger(__name__).warning("YOLO weights contain no supported vehicle labels")
         if not self.classes:
             return []
         self.flow_ids.clear()
