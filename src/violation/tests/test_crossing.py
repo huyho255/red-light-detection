@@ -161,3 +161,17 @@ class CrossingTest(unittest.TestCase):
             events = monitor.observe(frame(2), [track(42)])
         self.assertEqual(len(events), 1)
         check.assert_not_called()
+
+    def test_unavailable_optical_flow_preserves_crossing(self) -> None:
+        from unittest.mock import patch
+        import numpy as np
+        from src.violation.motion import contraction, sample
+
+        image = frame().image
+        previous = sample(image, (10, 10, 50, 60))
+        points = np.ones((10, 1, 2), dtype=np.float32)
+        with (
+            patch("cv2.goodFeaturesToTrack", return_value=points),
+            patch("cv2.calcOpticalFlowPyrLK", return_value=(None, None, None)),
+        ):
+            self.assertFalse(contraction(previous, image, (10, 10, 50, 40)))

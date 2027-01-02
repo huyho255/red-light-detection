@@ -36,7 +36,11 @@ def contraction(previous, image, box):
         return False
     args = dict(winSize=(17, 17), maxLevel=2)
     moved, ok, _ = cv2.calcOpticalFlowPyrLK(before, after, pts, None, **args)
+    if moved is None or ok is None:
+        return False
     back, back_ok, _ = cv2.calcOpticalFlowPyrLK(after, before, moved, None, **args)
+    if back is None or back_ok is None:
+        return False
     good = (ok[:, 0] > 0) & (back_ok[:, 0] > 0) & (np.linalg.norm(pts[:, 0] - back[:, 0], axis=1) < 1.5)
     if good.sum() < max(8, len(pts) / 2):
         return False
