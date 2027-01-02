@@ -26,6 +26,28 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(result.matches, ())
         self.assertEqual((result.tp, result.fp, result.fn), (0, 2, 1))
 
+    def test_complete_pairing_uses_chronological_order_even_with_shuffled_inputs(self) -> None:
+        labels = [positive(200), positive(0), positive(100)]
+        predictions = [candidate(103), candidate(205), candidate(2)]
+        self.assertEqual(
+            match_crossings(labels, predictions, 5),
+            (Match(0, 1, 5), Match(1, 2, 2), Match(2, 0, 3)),
+        )
+
+    def test_incomplete_equal_size_group_still_matches_compatible_rows(self) -> None:
+        labels = [positive(0), positive(6)]
+        predictions = [candidate(6), candidate(100)]
+        self.assertEqual(match_crossings(labels, predictions, 0), (Match(1, 0, 0),))
+
+    def test_disjoint_group_timestamp_ranges_never_match(self) -> None:
+        labels = [positive(0), positive(1)]
+        predictions = [candidate(3), candidate(4)]
+        self.assertEqual(match_crossings(labels, predictions, 1), ())
+        self.assertEqual(
+            match_crossings([positive(3), positive(4)], [candidate(0), candidate(1)], 1),
+            (),
+        )
+
     def test_matching_maximizes_pairs_not_nearest_pair_greedily(self) -> None:
         labels = [positive(0), positive(6)]
         predictions = [candidate(4), candidate(10)]

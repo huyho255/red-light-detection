@@ -110,7 +110,38 @@ def _score_table(
     return table
 
 
+def _complete_group_matches(
+    labels: list[TimedIndex], predictions: list[TimedIndex], tolerance_ms: int
+) -> list[Match] | None:
+    if len(labels) != len(predictions):
+        return None
+    matches = []
+    for (label_time, label_index), (pred_time, pred_index) in zip(labels, predictions):
+        error = abs(label_time - pred_time)
+        if error > tolerance_ms:
+            return None
+        matches.append(Match(label_index, pred_index, error))
+    # A complete order-preserving pairing already achieves both objectives.
+    return matches
+
+
 def _match_group(
+    labels: list[TimedIndex], predictions: list[TimedIndex], tolerance_ms: int
+) -> list[Match]:
+    if not labels or not predictions:
+        return []
+    if (
+        labels[-1][0] + tolerance_ms < predictions[0][0]
+        or predictions[-1][0] + tolerance_ms < labels[0][0]
+    ):
+        return []
+    complete = _complete_group_matches(labels, predictions, tolerance_ms)
+    if complete is not None:
+        return complete
+    return _match_ambiguous_group(labels, predictions, tolerance_ms)
+
+
+def _match_ambiguous_group(
     labels: list[TimedIndex], predictions: list[TimedIndex], tolerance_ms: int
 ) -> list[Match]:
     table = _score_table(labels, predictions, tolerance_ms)
