@@ -345,10 +345,14 @@ def _draw_roi(session: VideoSession, image: Any) -> None:
     roi = config.get("light_roi", config.get("signal_roi"))
     if isinstance(roi, list) and len(roi) == 4:
         x1, y1, x2, y2 = roi
+        left, top = round(x1 * width), round(y1 * height)
+        right, bottom = round(x2 * width), round(y2 * height)
+        if left >= right or top >= bottom:
+            return
         cv2.rectangle(
             image,
-            (round(x1 * width), round(y1 * height)),
-            (round(x2 * width), round(y2 * height)),
+            (left, top),
+            (right - 1, bottom - 1),
             ROI_COLOR,
             2,
         )

@@ -358,6 +358,16 @@ class VideoRunnerTests(unittest.TestCase):
         self.assertEqual(line.call_args.args[1:3], ((20, 30), (90, 40)))
         rectangle.assert_called_once()
 
+    def test_roi_excludes_pixels_outside_sample(self) -> None:
+        self.config_path.write_text('{"light_roi":[0.1,0.2,1,1]}', encoding="utf-8")
+        self.install_fake_cv2(FakeCV2([(True, FakeImage())]))
+        with (
+            patch("src.integration.video.load_modules", return_value=self.make_modules()),
+            patch.object(self.fake_cv2, "rectangle") as rectangle,
+        ):
+            run_video(self.make_options())
+        self.assertEqual(rectangle.call_args.args[1:3], ((10, 20), (99, 99)))
+
 
 if __name__ == "__main__":
     unittest.main()
