@@ -243,6 +243,10 @@ def main() -> int:
             if not ok:
                 raise OSError(f"could not read video: {args.video}")
             if args.preview:
+                if args.preview.exists() and any(
+                    args.preview.samefile(path) for path in (args.video, args.camera)
+                ):
+                    raise ValueError("preview must not overwrite the video or camera configuration")
                 draw_camera(cv2, first_frame, camera)
                 write_image(cv2, args.preview, first_frame)
                 return 0
