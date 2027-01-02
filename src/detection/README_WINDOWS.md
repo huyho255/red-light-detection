@@ -67,7 +67,7 @@ Dữ liệu trích xuất, ảnh tăng cường và trọng số `.pt` đều l�
 ### Cách B — Train trên GPU Google Colab ngay trong VS Code (khuyên dùng cho nhiều epoch)
 1. Cài 2 extension trong VS Code: **Jupyter** (Microsoft) và **Google Colab** (`Google.colab`).
 2. Mở file `src/detection/train_yolo_colab.ipynb`.
-3. Chọn **Select Kernel → Colab → GPU T4 / L4**, đăng nhập Google và chạy các cell theo hướng dẫn (mặc định `epochs=35, imgsz=768, device=0`).
+3. Chọn **Select Kernel → Colab → GPU T4 / L4**, đăng nhập Google và chạy các cell theo hướng dẫn (mặc định `epochs=35, imgsz=768, device=0`). Mỗi lần chạy lại cell tạo dataset, notebook dùng một thư mục `.local/vn_dataset_*` mới và truyền đường dẫn YAML này cho cell huấn luyện.
 
 ---
 

@@ -157,6 +157,39 @@ class TrainVNTest(unittest.TestCase):
             self.assertFalse((out_dir / "vn_traffic.yaml").exists())
             self.assertFalse(list((out_dir / "labels").rglob("*.txt")))
 
+    def test_colab_dataset_cell_reruns_without_reusing_old_files(self) -> None:
+        notebook = Path(__file__).resolve().parents[1] / "train_yolo_colab.ipynb"
+        cells = json.loads(notebook.read_text(encoding="utf-8"))["cells"]
+        cell = next("".join(c["source"]) for c in cells
+                    if "ds_stats = build_vn_dataset(" in "".join(c["source"]))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            video = root / "VN02.mp4"
+            writer = cv2.VideoWriter(
+                str(video), cv2.VideoWriter_fourcc(*"mp4v"), 10.0, (16, 16)
+            )
+            self.assertTrue(writer.isOpened())
+            try:
+                for brightness in (40, 100):
+                    writer.write(np.full((16, 16, 3), brightness, np.uint8))
+            finally:
+                writer.release()
+            windows = root / "windows.json"
+            windows.write_text("{}", encoding="utf-8")
+            teacher = Mock(names={0: "car"})
+            teacher.predict.return_value = []
+            scope = {"Path": Path, "REPO_ROOT": root, "VIDEO_DIR": root, "WINDOWS_PATH": windows}
+            with patch("src.detection.dataset_vn.load_teacher", return_value=teacher), patch("builtins.print"):
+                exec(compile(cell, str(notebook), "exec"), scope)
+                first = Path(scope["ds_stats"]["manifest_path"])
+                first_content = first.read_bytes()
+                exec(compile(cell, str(notebook), "exec"), scope)
+                second = Path(scope["ds_stats"]["manifest_path"])
+            self.assertNotEqual(first, second)
+            self.assertEqual(first.read_bytes(), first_content)
+            self.assertEqual(scope["ds_stats"]["total_images"], 4)
+            self.assertEqual(len(list(second.parent.glob("images/*/*.jpg"))), 4)
+
     def test_build_vn_dataset_with_mock_teacher_and_video(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
