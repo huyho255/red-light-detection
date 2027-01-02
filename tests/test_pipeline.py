@@ -43,3 +43,12 @@ class PipelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "frame"):
             analyze_frames([frame], self.modules)
         self.modules.reviewer.evaluate.assert_not_called()
+
+    def test_duplicate_crossing_is_not_reviewed_twice(self) -> None:
+        self.modules.monitor.observe.return_value = [self.event, self.event]
+        self.modules.reviewer.evaluate.return_value = Decision(
+            self.event.event_id, "candidate", "red", False
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            analyze_frames([self.frame], self.modules)
+        self.modules.reviewer.evaluate.assert_called_once()
