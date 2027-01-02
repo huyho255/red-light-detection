@@ -32,3 +32,7 @@ class CalibrationTests(unittest.TestCase):
         for roi in ([0, 0, 0, 1], [0, 1, 1, 0], [1, 0, 0, 1]):
             with self.assertRaisesRegex(ValueError, "signal_roi"):
                 self.load(signal_roi=roi)
+
+    def test_approach_point_must_be_outside_dead_band(self) -> None:
+        with self.assertRaisesRegex(ValueError, "approach_point"):
+            self.load(approach_point=[0.5, 0.51], line_margin=0.03)
