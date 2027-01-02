@@ -135,19 +135,15 @@ class Calibrate(QDialog):
         path, _ = QFileDialog.getOpenFileName(self, "Nạp hình học camera", "configs", "JSON (*.json)")
         if path:
             try:
-                from .calibration_profile import camera_profile
+                from .calibration_profile import TUNING_FIELDS, camera_profile
                 from .config_io import read_config
 
                 cfg = camera_profile(read_config(Path(path)))
-                self.tuning = {
-                    k: cfg[k]
-                    for k in ("min_s", "min_v", "min_ratio", "margin", "max_gap", "pwm_hold", "scene_breaks", "motion_guard")
-                    if k in cfg
-                }
-                self.cabs.setChecked(bool(cfg.get("side_view", False)))
+                self.tuning = {key: cfg[key] for key in TUNING_FIELDS if key in cfg}
+                self.cabs.setChecked(cfg["side_view"])
                 self.view.points = list(cfg["stop_line"]) + [cfg["light_roi"][:2], cfg["light_roi"][2:]]
                 self.direction.setCurrentIndex(int(cfg["direction"] == "down"))
-                self.close_up.setChecked(bool(cfg.get("approach_mode", False)))
+                self.close_up.setChecked(cfg["approach_mode"])
                 self.vertical.setChecked(cfg.get("vertical_lamps", False))
                 self.refresh()
             except (KeyError, OSError, ValueError, TypeError):

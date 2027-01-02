@@ -2,10 +2,10 @@
 
 from .violation import Monitor
 
-GEOMETRY_FIELDS = (
-    "stop_line", "light_roi", "direction", "vertical_lamps", "min_s", "min_v",
-    "min_ratio", "margin", "max_gap", "pwm_hold", "scene_breaks", "motion_guard",
+TUNING_FIELDS = (
+    "min_s", "min_v", "min_ratio", "margin", "max_gap", "pwm_hold", "scene_breaks", "motion_guard",
 )
+GEOMETRY_FIELDS = ("stop_line", "light_roi", "direction", "vertical_lamps", *TUNING_FIELDS)
 
 
 def camera_profile(config: dict) -> dict:

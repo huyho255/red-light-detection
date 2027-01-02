@@ -1,10 +1,13 @@
 """Read the configured signal in two evidence crops using Ollama."""
 
 from base64 import b64encode
+from functools import partial
 from http.client import HTTPException
 import json
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
+
+from src.config_io import unique_json_fields
 
 COLORS = ("red", "yellow", "green", "unknown")
 SCHEMA = {
@@ -18,11 +21,7 @@ SCHEMA = {
 }
 
 
-def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    fields = dict(pairs)
-    if len(fields) != len(pairs):
-        raise ValueError("duplicate signal field")
-    return fields
+_signal_fields = partial(unique_json_fields, duplicate_error="duplicate signal field")
 
 
 def ollama_chat_url(host: str) -> str:
@@ -65,7 +64,7 @@ def read_signal(
     )
     try:
         with urlopen(request, timeout=timeout) as response:
-            reply = json.load(response, object_pairs_hook=_unique_fields)
+            reply = json.load(response, object_pairs_hook=_signal_fields)
             if isinstance(reply, dict) and reply.get("error"):
                 raise ValueError(reply["error"])
             if isinstance(reply, dict) and (
@@ -73,7 +72,7 @@ def read_signal(
             ):
                 raise ValueError("incomplete Ollama response")
             content = reply["message"]["content"]
-        signal = json.loads(content, object_pairs_hook=_unique_fields)
+        signal = json.loads(content, object_pairs_hook=_signal_fields)
         if not isinstance(signal, dict) or set(signal) != {"before", "after"}:
             raise ValueError("expected before and after")
         if any(color not in COLORS for color in signal.values()):

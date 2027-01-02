@@ -1,6 +1,6 @@
 import unittest
 
-from src.calibration_profile import camera_profile
+from src.calibration_profile import TUNING_FIELDS, camera_profile
 
 
 class CameraProfileTests(unittest.TestCase):
@@ -25,3 +25,16 @@ class CameraProfileTests(unittest.TestCase):
     def test_invalid_detection_section_is_rejected_before_apply(self) -> None:
         with self.assertRaisesRegex(ValueError, "detection"):
             camera_profile({"violation": self.geometry, "detection": None})
+
+    def test_all_camera_tuning_fields_survive_profile_extraction(self) -> None:
+        tuning = {
+            "min_s": 55, "min_v": 76, "min_ratio": 0.012, "margin": 0.007,
+            "max_gap": 8, "pwm_hold": 2, "scene_breaks": [12], "motion_guard": True,
+        }
+        profile = camera_profile({
+            **self.geometry, **tuning, "weights": "local-model.pt", "device": "cpu",
+        })
+        self.assertEqual(tuple(tuning), TUNING_FIELDS)
+        self.assertEqual({key: profile[key] for key in TUNING_FIELDS}, tuning)
+        self.assertNotIn("weights", profile)
+        self.assertNotIn("device", profile)

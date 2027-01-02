@@ -83,8 +83,9 @@ class OllamaTests(unittest.TestCase):
 
     def test_duplicate_message_keys_in_outer_response(self) -> None:
         self.response.read.return_value = b'{"message":{},"message":{}}'
-        with self.assertRaisesRegex(RuntimeError, "duplicate"):
+        with self.assertRaises(RuntimeError) as raised:
             read_signal("http://localhost", "gemma", b"a", b"b", 1)
+        self.assertEqual(str(raised.exception), "Ollama signal inference failed: duplicate signal field")
 
     def test_invalid_ollama_port_before_upload(self) -> None:
         for port in ("abc", "70000", "-1"):
