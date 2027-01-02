@@ -42,3 +42,9 @@ class VideoTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "frame rate"):
                 self.analyze_clip()
         self.yolo.assert_not_called()
+
+    def test_weights_without_vehicle_classes_fail_before_output(self) -> None:
+        self.model.names = {0: "person"}
+        with self.assertRaisesRegex(ValueError, "vehicle class"):
+            self.analyze_clip()
+        self.assertFalse(self.output.exists())
