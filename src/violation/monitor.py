@@ -44,7 +44,10 @@ class Monitor:
                 raise ValueError("duplicate ID")
             l, top, r, b = t.bbox
             if (
-                not all(isinstance(z, Real) and math.isfinite(z) for z in (*t.bbox, t.score))
+                not all(
+                    isinstance(z, Real) and not isinstance(z, bool) and math.isfinite(z)
+                    for z in (*t.bbox, t.score)
+                )
                 or not (0 <= l < r <= w and 0 <= top < b <= h and 0 <= t.score <= 1)
                 or t.category not in ("car", "motorcycle", "truck", "bus")
             ):
