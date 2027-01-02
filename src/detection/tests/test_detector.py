@@ -242,3 +242,13 @@ class DetectorTest(unittest.TestCase):
         for value in (None, False, []):
             with self.assertRaisesRegex(ValueError, "detection"):
                 Detector({"detection": value})
+
+    def test_nested_lane_geometry(self) -> None:
+        line = [[0.2, 0.4], [0.9, 0.6]]
+        detector = Detector({
+            "detection": {"approach_mode": True},
+            "violation": {"stop_line": line, "direction": "down"},
+        })
+        self.assertEqual(detector.line, line)
+        self.assertEqual(detector.direction, "down")
+        self.assertIsNone(detector.short_flow)

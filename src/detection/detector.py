@@ -59,9 +59,12 @@ class Detector:
         self.side_view = cfg.get("side_view", False)
         self.merge_classes = cfg.get("merge_classes", False)
         self.hsv_reid = cfg.get("hsv_reid", False)
-        self.stop_line = cfg.get("stop_line", config.get("stop_line", None))
-        self.line = cfg.get("stop_line", config.get("stop_line", None)) if mode else None
-        self.direction = cfg.get("direction", "up")
+        lane = config.get("violation", config)
+        if not isinstance(lane, dict):
+            raise ValueError("violation must be a configuration object")
+        self.stop_line = cfg.get("stop_line", lane.get("stop_line", config.get("stop_line")))
+        self.line = self.stop_line if mode else None
+        self.direction = cfg.get("direction", lane.get("direction", config.get("direction", "up")))
         if not all(isinstance(x, str) and x.strip() for x in (self.weights, self.tracker)):
             raise ValueError("weights and tracker must be non-empty paths")
         if type(self.conf) not in (float, int) or not 0 < self.conf <= 1:
