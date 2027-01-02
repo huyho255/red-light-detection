@@ -53,3 +53,10 @@ class CrossingTests(unittest.TestCase):
                 StopLine((0, 0), (1, 0), (0, 2), margin)
         with self.assertRaises(ValueError):
             StopLine((0, 0), (1, 0), (0, float("nan")), 0)
+
+    def test_parallel_motion_has_no_intersection(self) -> None:
+        from crossing import Sample
+
+        a = Sample(1, (30, 60), 10)
+        b = Sample(2, (50, 60), 10)
+        self.assertIsNone(self.tracker.stop_line.crossing_fraction(a, b))

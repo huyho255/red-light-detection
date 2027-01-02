@@ -37,6 +37,8 @@ class StopLine:
         return self.orientation * self._signed_distance(point)
 
     def crossing_fraction(self, before: Sample, after: Sample) -> float | None:
+        if before.distance == after.distance:
+            return None
         fraction = before.distance / (before.distance - after.distance)
         x = before.point[0] + fraction * (after.point[0] - before.point[0])
         y = before.point[1] + fraction * (after.point[1] - before.point[1])
