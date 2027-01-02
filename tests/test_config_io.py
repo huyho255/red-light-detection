@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from detect import Camera
 from src.integration.video import VideoOptions, read_config, run_video
 
 
@@ -36,3 +37,22 @@ class ConfigIOTests(unittest.TestCase):
         expected = {"detection": {"direction": "up"}, "violation": {"direction": "up"}}
         self.path.write_text(json.dumps(expected), encoding="utf-8-sig")
         self.assertEqual(read_config(self.path), expected)
+
+    def test_standalone_diagnostics_are_preserved_with_the_shared_parser(self) -> None:
+        cases = (
+            ('{"stop_line": [], "stop_line": []}', "duplicate camera configuration key"),
+            ('{"extra": {"x": 1, "x": 2}}', "duplicate camera configuration key"),
+            ('[]', "camera config must be a JSON object"),
+        )
+        for text, message in cases:
+            with self.subTest(message=message, text=text):
+                self.path.write_text(text, encoding="utf-8")
+                with self.assertRaises(ValueError) as raised:
+                    Camera.load(self.path)
+                self.assertEqual(str(raised.exception), message)
+
+    def test_pipeline_nonobject_diagnostic_is_preserved(self) -> None:
+        self.path.write_text("[]", encoding="utf-8")
+        with self.assertRaises(ValueError) as raised:
+            read_config(self.path)
+        self.assertEqual(str(raised.exception), f"read_config: expected JSON object in {self.path}")

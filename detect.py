@@ -10,15 +10,9 @@ import sys
 
 from crossing import CrossingTracker, Point, StopLine
 from gemma import ollama_chat_url, read_signal
+from src.config_io import read_config
 
 VEHICLES = {"car", "motorcycle", "bus", "truck"}
-
-
-def _camera_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    fields = dict(pairs)
-    if len(fields) != len(pairs):
-        raise ValueError("duplicate camera configuration key")
-    return fields
 
 
 def coordinates(value: object, count: int, name: str) -> tuple[float, ...]:
@@ -40,11 +34,7 @@ class Camera:
 
     @classmethod
     def load(cls, path: Path) -> "Camera":
-        data = json.loads(
-            path.read_text(encoding="utf-8-sig"), object_pairs_hook=_camera_fields
-        )
-        if not isinstance(data, dict):
-            raise ValueError("camera config must be a JSON object")
+        data = read_config(path, standalone_camera=True)
         line = data.get("stop_line")
         if not isinstance(line, list) or len(line) != 2:
             raise ValueError("stop_line needs two points")
