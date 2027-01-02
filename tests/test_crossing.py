@@ -46,3 +46,10 @@ class CrossingTests(unittest.TestCase):
         observe(1, 5, (50, 60))
         self.assertIsNone(observe(1, 4, (50, 40)))
         self.assertIsNotNone(observe(1, 6, (50, 40)))
+
+    def test_invalid_line_cannot_disable_crossing_detection(self) -> None:
+        for margin in (-1, float("nan"), float("inf")):
+            with self.assertRaises(ValueError):
+                StopLine((0, 0), (1, 0), (0, 2), margin)
+        with self.assertRaises(ValueError):
+            StopLine((0, 0), (1, 0), (0, float("nan")), 0)

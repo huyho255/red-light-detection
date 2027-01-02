@@ -1,7 +1,7 @@
 """Geometry and track state for a fixed camera and one approach."""
 
 from dataclasses import dataclass
-from math import hypot
+from math import hypot, isfinite
 
 Point = tuple[float, float]
 
@@ -15,6 +15,8 @@ class Sample:
 
 class StopLine:
     def __init__(self, start: Point, end: Point, approach: Point, margin: float):
+        if not all(map(isfinite, (*start, *end, *approach, margin))) or margin < 0:
+            raise ValueError("expected finite points and a nonnegative margin")
         self.start = start
         self.dx, self.dy = end[0] - start[0], end[1] - start[1]
         self.length = hypot(self.dx, self.dy)
