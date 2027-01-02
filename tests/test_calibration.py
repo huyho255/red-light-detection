@@ -27,3 +27,8 @@ class CalibrationTests(unittest.TestCase):
     def test_full_frame_roi_keeps_last_row_and_column(self) -> None:
         camera = self.load(signal_roi=[0, 0, 1, 1])
         self.assertEqual(camera.signal_bounds(321, 217), (0, 0, 321, 217))
+
+    def test_inverted_or_empty_signal_bounds_fail_calibration(self) -> None:
+        for roi in ([0, 0, 0, 1], [0, 1, 1, 0], [1, 0, 0, 1]):
+            with self.assertRaisesRegex(ValueError, "signal_roi"):
+                self.load(signal_roi=roi)
