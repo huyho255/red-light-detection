@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import cv2
+from .calibration_timing import default_gap_frames, last_seek_index
 from .ui_parts import Choice, Picture, button, label, row
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QSlider, QCheckBox, QMessageBox, QFileDialog
@@ -31,7 +32,7 @@ class Calibrate(QDialog):
         self.vertical = QCheckBox("Đèn dọc đỏ, vàng, xanh")
         self.vertical.setChecked(True)
         self.seek = QSlider(Qt.Horizontal)
-        self.seek.setRange(0, max(0, int(self.capture.get(7)) - 1))
+        self.seek.setRange(0, last_seek_index(self.capture.get(cv2.CAP_PROP_FRAME_COUNT)))
         self.seek.valueChanged.connect(self.preview)
         self.run = button("Phân tích video", self.accept, "main")
         self.save = button("Lưu JSON", self.export)
@@ -102,7 +103,7 @@ class Calibrate(QDialog):
     def config(self):
         pts = self.view.points
         (x, y), (r, b) = pts[2:]
-        fps = self.capture.get(cv2.CAP_PROP_FPS) or 15.0
+        fps = self.capture.get(cv2.CAP_PROP_FPS)
         cfg = dict(
             weights="models/yolo26s.pt",
             tracker="bytetrack.yaml",
@@ -114,7 +115,7 @@ class Calibrate(QDialog):
             direction=("up", "down")[self.direction.currentIndex()],
             light_roi=[min(x, r), min(y, b), max(x, r), max(y, b)],
             margin=0.007,
-            max_gap=max(2, round(fps * 0.65)),
+            max_gap=default_gap_frames(fps),
             pwm_hold=2,
             min_v=76,
             min_s=55,
