@@ -114,6 +114,30 @@ class TrainVNTest(unittest.TestCase):
         self.assertIsNot(aug_dets, dets)
         self.assertFalse(np.array_equal(aug_img, img))
 
+    def test_augmentation_preserves_brightness_rounding_and_rng(self) -> None:
+        image = np.random.default_rng(19).integers(
+            0, 256, size=(48, 64, 3), dtype=np.uint8
+        )
+        detections = [("car", (5., 6., 24., 32.))]
+        for seed in range(16):
+            with self.subTest(seed=seed):
+                reference_rng = np.random.default_rng(seed)
+                alpha = float(reference_rng.uniform(.82, 1.15))
+                beta = float(reference_rng.uniform(-10., 10.))
+                expected = np.clip(image.astype(np.float32) * alpha + beta,
+                                   0., 255.).astype(np.uint8)
+                kernel = np.zeros((3, 3), dtype=np.float32)
+                if float(reference_rng.random()) < .5:
+                    kernel[1, :] = 1.0 / 3.0
+                else:
+                    kernel[:, 1] = 1.0 / 3.0
+                expected = cv2.filter2D(expected, -1, kernel)
+                actual_rng = np.random.default_rng(seed)
+                actual, labels = augment_vn_traffic(image, detections, actual_rng)
+                np.testing.assert_array_equal(actual, expected)
+                self.assertEqual(labels, detections)
+                self.assertEqual(actual_rng.random(), reference_rng.random())
+
     def test_dataset_rebuild_rejects_stale_training_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

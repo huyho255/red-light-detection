@@ -135,7 +135,10 @@ def augment_vn_traffic(
     # (b) Mild brightness/contrast jitter and 3x3 horizontal/vertical motion blur.
     alpha = float(generator.uniform(0.82, 1.15))
     beta = float(generator.uniform(-10.0, 10.0))
-    out = np.clip(out.astype(np.float32) * alpha + beta, 0.0, 255.0).astype(np.uint8)
+    adjusted = np.multiply(out, alpha, dtype=np.float32)
+    adjusted += beta
+    np.clip(adjusted, 0.0, 255.0, out=adjusted)
+    out = adjusted.astype(np.uint8)
 
     kernel = np.zeros((3, 3), dtype=np.float32)
     if float(generator.random()) < 0.5:
