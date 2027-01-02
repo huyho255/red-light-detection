@@ -40,3 +40,9 @@ class CrossingTests(unittest.TestCase):
         tracker = CrossingTracker(line, 1)
         tracker.observe(1, 0, (1, 6))
         self.assertIsNotNone(tracker.observe(1, 1, (1, 4)))
+
+    def test_old_observation_does_not_consume_approach(self) -> None:
+        observe = self.tracker.observe
+        observe(1, 5, (50, 60))
+        self.assertIsNone(observe(1, 4, (50, 40)))
+        self.assertIsNotNone(observe(1, 6, (50, 40)))

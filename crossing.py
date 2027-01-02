@@ -57,6 +57,9 @@ class CrossingTracker:
         }
 
     def observe(self, track: int, frame: int, point: Point) -> tuple[Sample, float] | None:
+        previous = self.approaches.get(track)
+        if previous is not None and frame <= previous.frame:
+            return None
         distance = self.stop_line.distance(point)
         sample = Sample(frame, point, distance)
         if distance > self.stop_line.margin:
