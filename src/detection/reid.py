@@ -131,6 +131,14 @@ class LostTrackMemory:
         ]
 
         if lost_items and new_indices:
+            candidates_by_category: dict[str, list[tuple[int, int, float, float, float]]] = {}
+            for col, tr_idx in enumerate(new_indices):
+                tr = resolved[tr_idx]
+                left, top, right, bottom = tr.bbox
+                candidates_by_category.setdefault(tr.category, []).append(
+                    (col, tr_idx, (right - left) * (bottom - top),
+                     (left + right) / 2.0, bottom)
+                )
             cost = np.full((len(lost_items), len(new_indices)), 100.0, dtype=np.float64)
             for i, (_, st) in enumerate(lost_items):
                 dt = frame_idx - st["frame_idx"]
@@ -140,18 +148,15 @@ class LostTrackMemory:
                 old_area = max(1.0, old_w * old_h)
                 pred_cx = (old_box[0] + old_box[2]) / 2.0 + st["vx"] * dt
                 pred_by = old_box[3] + st["vy"] * dt
-                for j, tr_idx in enumerate(new_indices):
-                    tr = resolved[tr_idx]
-                    if tr.category != st["category"]:
+                x_scale = max(old_w * 1.35, width * 0.06)
+                y_scale = max(old_h * 2.1, height * 0.16)
+                for j, tr_idx, new_area, new_cx, new_by in candidates_by_category.get(
+                    st["category"], ()
+                ):
+                    if not 0.42 <= new_area / old_area <= 2.35:
                         continue
-                    new_w = tr.bbox[2] - tr.bbox[0]
-                    new_h = tr.bbox[3] - tr.bbox[1]
-                    if not (0.42 <= (new_w * new_h) / old_area <= 2.35):
-                        continue
-                    new_cx = (tr.bbox[0] + tr.bbox[2]) / 2.0
-                    new_by = tr.bbox[3]
-                    dx = abs(new_cx - pred_cx) / max(old_w * 1.35, width * 0.06)
-                    dy = abs(new_by - pred_by) / max(old_h * 2.1, height * 0.16)
+                    dx = abs(new_cx - pred_cx) / x_scale
+                    dy = abs(new_by - pred_by) / y_scale
                     if dx > 0.85 or dy > 1.05:
                         continue
                     sim = hist_similarity(st["hist"], track_hists[tr_idx])

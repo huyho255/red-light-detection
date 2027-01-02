@@ -1,5 +1,7 @@
 import unittest
+from unittest.mock import patch
 import numpy as np
+from scipy.optimize import linear_sum_assignment
 from src.contracts import Track
 from src.detection.reid import LostTrackMemory, extract_hsv_hist, hist_similarity, resolve_alias
 from src.detection.tracking import KinematicTrackerBridge
@@ -47,6 +49,29 @@ class ReidTest(unittest.TestCase):
         self.assertNotIn(11, aliases)
         self.assertNotIn(10, memory.lost_state)
         self.assertEqual(memory.active_state[10]["hits"], 2)
+
+    def test_reid_cost_columns_follow_original_candidate_order(self) -> None:
+        memory = LostTrackMemory()
+        aliases = {}
+        previous = [
+            Track(10, "car", (10., 10., 30., 30.), .8),
+            Track(20, "motorcycle", (70., 70., 90., 90.), .8),
+        ]
+        incoming = [
+            Track(99, "motorcycle", (72., 68., 92., 88.), .8),
+            Track(98, "car", (12., 8., 32., 28.), .8),
+            Track(97, "car", (150., 150., 170., 170.), .8),
+        ]
+        memory.stitch_and_update(0, previous, 200, 200, aliases)
+        memory.stitch_and_update(1, [], 200, 200, aliases)
+        with patch("src.detection.reid.linear_sum_assignment", wraps=linear_sum_assignment) as assign:
+            tracks = memory.stitch_and_update(2, incoming, 200, 200, aliases)
+        expected = 2.0 / max(20 * 1.35, 200 * .06) + 2.0 / max(20 * 2.1, 200 * .16)
+        np.testing.assert_array_equal(
+            assign.call_args.args[0], [[100., expected, 100.], [expected, 100., 100.]]
+        )
+        self.assertEqual([track.track_id for track in tracks], [10, 20, 97])
+        self.assertEqual(aliases, {99: 20, 98: 10})
 
     def test_different_color_neighbor_not_hijacked(self):
         bridge = KinematicTrackerBridge()
