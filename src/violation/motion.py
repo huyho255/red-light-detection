@@ -19,7 +19,7 @@ def contraction(previous, image, box):
         return False
     x, y, (a, b, c, d), before = previous
     w, h = c - a, d - b
-    jump = d - box[3]
+    jump = float(d) - float(box[3])
     if min(w, h) < 12 or jump <= 0 or box[3] - box[1] >= 0.92 * h:
         return False
     now = image[y : y + before.shape[0], x : x + before.shape[1]]

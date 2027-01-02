@@ -152,6 +152,18 @@ class CrossingTest(unittest.TestCase):
             len(m.observe(Frame("s", 1, 40, nxt), [Track(1, "car", (50, 24, 150, 94), 0.8)])), 1
         )
 
+    def test_unsigned_box_moving_down_does_not_invoke_flow(self) -> None:
+        from unittest.mock import patch
+        import numpy as np
+        from src.violation.motion import contraction, sample
+
+        image = frame().image
+        previous = sample(image, tuple(map(np.uint8, (10, 10, 60, 60))))
+        box = tuple(map(np.uint8, (10, 35, 60, 62)))
+        with patch("cv2.goodFeaturesToTrack", return_value=None) as features:
+            self.assertFalse(contraction(previous, image, box))
+            features.assert_not_called()
+
     def test_subpixel_motion_crop(self) -> None:
         from src.violation.motion import sample
 
