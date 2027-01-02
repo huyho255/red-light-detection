@@ -56,3 +56,9 @@ class OllamaTests(unittest.TestCase):
             self.reply["message"]["content"] = json.dumps(payload)
             with self.assertRaisesRegex(RuntimeError, "expected before and after"):
                 self.read()
+
+    def test_malformed_model_json_does_not_leak_a_partial_signal(self) -> None:
+        self.reply["message"]["content"] = '{"before":"red",'
+        with self.assertRaises(RuntimeError) as error:
+            self.read()
+        self.assertIsInstance(error.exception.__cause__, json.JSONDecodeError)
