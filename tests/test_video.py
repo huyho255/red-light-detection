@@ -345,6 +345,19 @@ class VideoRunnerTests(unittest.TestCase):
             run_video(self.make_options())
         self.assertEqual(len(self.fake_cv2.writer.frames), 1)
 
+    def test_nested_calibration_controls_overlay(self) -> None:
+        settings = {"stop_line": [[0.2, 0.3], [0.9, 0.4]], "light_roi": [0, 0, 0.1, 0.2]}
+        self.config_path.write_text(json.dumps({"violation": settings}), encoding="utf-8")
+        self.install_fake_cv2(FakeCV2([(True, FakeImage())]))
+        with (
+            patch("src.integration.video.load_modules", return_value=self.make_modules()),
+            patch.object(self.fake_cv2, "line") as line,
+            patch.object(self.fake_cv2, "rectangle") as rectangle,
+        ):
+            run_video(self.make_options())
+        self.assertEqual(line.call_args.args[1:3], ((20, 30), (90, 40)))
+        rectangle.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

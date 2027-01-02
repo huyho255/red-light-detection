@@ -336,14 +336,13 @@ def _draw_box(session: VideoSession, image: Any, track: Track) -> None:
 def _draw_roi(session: VideoSession, image: Any) -> None:
     cv2 = session.runtime.resources.cv2
     height, width = image.shape[:2]
-    line = session.runtime.config.get("stop_line")
+    config = session.runtime.config.get("violation", session.runtime.config)
+    line = config.get("stop_line")
     if isinstance(line, list) and len(line) == 2:
         start = (round(line[0][0] * width), round(line[0][1] * height))
         end = (round(line[1][0] * width), round(line[1][1] * height))
         cv2.line(image, start, end, LINE_COLOR, 2)
-    roi = session.runtime.config.get(
-        "light_roi", session.runtime.config.get("signal_roi")
-    )
+    roi = config.get("light_roi", config.get("signal_roi"))
     if isinstance(roi, list) and len(roi) == 4:
         x1, y1, x2, y2 = roi
         cv2.rectangle(
