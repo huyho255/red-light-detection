@@ -17,6 +17,13 @@ SCHEMA = {
 }
 
 
+def _unique_fields(pairs: list[tuple[str, str]]) -> dict[str, str]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("duplicate signal field")
+    return fields
+
+
 def read_signal(
     host: str, model: str, before: bytes, after: bytes, timeout: float
 ) -> dict[str, str]:
@@ -47,7 +54,7 @@ def read_signal(
     try:
         with urlopen(request, timeout=timeout) as response:
             content = json.load(response)["message"]["content"]
-        signal = json.loads(content)
+        signal = json.loads(content, object_pairs_hook=_unique_fields)
         if not isinstance(signal, dict) or set(signal) != {"before", "after"}:
             raise ValueError("expected before and after")
         if any(color not in COLORS for color in signal.values()):

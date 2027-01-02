@@ -12,3 +12,13 @@ class SignalTests(unittest.TestCase):
             response.read.side_effect = IncompleteRead(b"{")
             with self.assertRaisesRegex(RuntimeError, "Ollama signal inference failed"):
                 read_signal("http://localhost", "gemma", b"a", b"b", 1)
+
+    def test_conflicting_duplicate_colors_cannot_trigger_red_alert(self) -> None:
+        with patch("gemma.urlopen") as request:
+            response = request.return_value.__enter__.return_value
+            response.read.return_value = (
+                b'{"message":{"content":"{\\"before\\":\\"green\\",'
+                b'\\"before\\":\\"red\\",\\"after\\":\\"red\\"}"}}'
+            )
+            with self.assertRaisesRegex(RuntimeError, "duplicate signal field"):
+                read_signal("http://localhost", "gemma", b"a", b"b", 1)
