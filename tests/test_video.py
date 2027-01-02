@@ -338,6 +338,13 @@ class VideoRunnerTests(unittest.TestCase):
         self.assertEqual(len(self.fake_cv2.writer.frames), 2)
         self.assertEqual([f.time_ms for f in modules.detector.frames], [40])
 
+    def test_bom_config_loads_before_video_analysis(self) -> None:
+        self.config_path.write_text("{}", encoding="utf-8-sig")
+        self.install_fake_cv2(FakeCV2([(True, FakeImage())]))
+        with patch("src.integration.video.load_modules", return_value=self.make_modules()):
+            run_video(self.make_options())
+        self.assertEqual(len(self.fake_cv2.writer.frames), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

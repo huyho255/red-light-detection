@@ -104,7 +104,7 @@ class EvidenceShot:
 
 
 def read_config(path: Path) -> Config:
-    with path.open(encoding="utf-8") as config_file:
+    with path.open(encoding="utf-8-sig") as config_file:
         config = json.load(config_file)
     if not isinstance(config, dict):
         raise ValueError(f"read_config: expected JSON object in {path}")
