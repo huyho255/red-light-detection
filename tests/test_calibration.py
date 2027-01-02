@@ -23,3 +23,7 @@ class CalibrationTests(unittest.TestCase):
 
     def test_fractional_roi_covers_each_intersected_pixel(self) -> None:
         self.assertEqual(self.load().signal_bounds(10, 20), (1, 2, 9, 19))
+
+    def test_full_frame_roi_keeps_last_row_and_column(self) -> None:
+        camera = self.load(signal_roi=[0, 0, 1, 1])
+        self.assertEqual(camera.signal_bounds(321, 217), (0, 0, 321, 217))
