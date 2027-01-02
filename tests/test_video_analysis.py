@@ -60,3 +60,8 @@ class VideoTests(unittest.TestCase):
         self.assertEqual(options["classes"], [1])
         self.assertTrue(options["persist"])
         self.assertEqual(options["tracker"], "bytetrack.yaml")
+
+    def test_unassigned_detections_do_not_create_events(self) -> None:
+        self.model.track.return_value = [Namespace(boxes=Namespace(id=None))]
+        self.analyze_clip()
+        self.assertFalse(self.log())
