@@ -50,3 +50,9 @@ class OllamaTests(unittest.TestCase):
     def test_valid_unknown_is_preserved_without_guessing(self) -> None:
         self.assertEqual(self.read(), self.colors)
         self.send.return_value.__exit__.assert_called_once()
+
+    def test_missing_or_extra_color_fields_are_rejected(self) -> None:
+        for payload in ({"before": "red"}, {**self.colors, "confidence": 1}, []):
+            self.reply["message"]["content"] = json.dumps(payload)
+            with self.assertRaisesRegex(RuntimeError, "expected before and after"):
+                self.read()
