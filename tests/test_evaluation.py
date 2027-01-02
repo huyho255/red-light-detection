@@ -71,6 +71,14 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(result.matches, (Match(0, 1, 10),))
         self.assertEqual((result.tp, result.fp, result.fn), (0, 1, 1))
 
+    def test_ambiguous_group_breaks_duplicate_timestamp_ties_by_input_order(self) -> None:
+        labels = [positive(10), positive(20)]
+        predictions = [candidate(9), candidate(9), candidate(19)]
+        self.assertEqual(
+            match_crossings(labels, predictions, 2),
+            (Match(0, 0, 1), Match(1, 2, 1)),
+        )
+
     def test_tolerance_inclusive_and_exact_zero_supported(self) -> None:
         self.assertEqual(match_crossings([positive(0)], [candidate(5)], 4), ())
         self.assertEqual(match_crossings([positive(0)], [candidate(5)], 5), (Match(0, 0, 5),))

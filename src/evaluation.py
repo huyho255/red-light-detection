@@ -9,6 +9,9 @@ VERDICTS = frozenset({"candidate", "clear", "review"})
 TimedIndex = tuple[int, int]
 Score = tuple[int, int]
 Group = tuple[str, str]
+MATCH = 0
+SKIP_LABEL = 1
+SKIP_PREDICTION = 2
 
 
 @dataclass(frozen=True)
@@ -90,24 +93,30 @@ def _group_times(
     return groups
 
 
-def _score_table(
+def _decision_table(
     labels: list[TimedIndex], predictions: list[TimedIndex], tolerance_ms: int
-) -> list[list[Score]]:
-    """Maximize match count before minimizing time error for sorted crossings."""
-    table: list[list[Score]] = [
-        [(0, 0)] * (len(predictions) + 1) for _ in range(len(labels) + 1)
-    ]
-    # For sorted times, uncrossing two feasible pairs cannot increase the total
-    # absolute error or exceed the tolerance. An order-preserving optimum exists.
+) -> list[bytearray]:
+    """Keep two score rows and byte-sized traceback choices."""
+    steps = [bytearray(len(predictions)) for _ in labels]
+    following: list[Score] = [(0, 0)] * (len(predictions) + 1)
+    # Uncrossing feasible pairs cannot increase absolute error, so ordered DP
+    # maximizes match count before minimizing the total time error.
     for label_pos in range(len(labels) - 1, -1, -1):
+        current: list[Score] = [(0, 0)] * (len(predictions) + 1)
         for pred_pos in range(len(predictions) - 1, -1, -1):
+            best, action = following[pred_pos], SKIP_LABEL
+            if current[pred_pos + 1] > best:
+                best, action = current[pred_pos + 1], SKIP_PREDICTION
             error = abs(labels[label_pos][0] - predictions[pred_pos][0])
-            best = max(table[label_pos + 1][pred_pos], table[label_pos][pred_pos + 1])
             if error <= tolerance_ms:
-                count, neg_error = table[label_pos + 1][pred_pos + 1]
-                best = max(best, (count + 1, neg_error - error))
-            table[label_pos][pred_pos] = best
-    return table
+                count, neg_error = following[pred_pos + 1]
+                matched = (count + 1, neg_error - error)
+                if matched >= best:
+                    best, action = matched, MATCH
+            current[pred_pos] = best
+            steps[label_pos][pred_pos] = action
+        following = current
+    return steps
 
 
 def _complete_group_matches(
@@ -144,22 +153,18 @@ def _match_group(
 def _match_ambiguous_group(
     labels: list[TimedIndex], predictions: list[TimedIndex], tolerance_ms: int
 ) -> list[Match]:
-    table = _score_table(labels, predictions, tolerance_ms)
+    steps = _decision_table(labels, predictions, tolerance_ms)
     label_pos = pred_pos = 0
     matches = []
     while label_pos < len(labels) and pred_pos < len(predictions):
-        label_time, label_index = labels[label_pos]
-        pred_time, pred_index = predictions[pred_pos]
-        error = abs(label_time - pred_time)
-        count, neg_error = table[label_pos + 1][pred_pos + 1]
-        if (
-            error <= tolerance_ms
-            and table[label_pos][pred_pos] == (count + 1, neg_error - error)
-        ):
-            matches.append(Match(label_index, pred_index, error))
+        action = steps[label_pos][pred_pos]
+        if action == MATCH:
+            label_time, label_index = labels[label_pos]
+            pred_time, pred_index = predictions[pred_pos]
+            matches.append(Match(label_index, pred_index, abs(label_time - pred_time)))
             label_pos += 1
             pred_pos += 1
-        elif table[label_pos][pred_pos] == table[label_pos + 1][pred_pos]:
+        elif action == SKIP_LABEL:
             label_pos += 1
         else:
             pred_pos += 1
