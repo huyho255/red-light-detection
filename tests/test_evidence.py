@@ -65,3 +65,11 @@ class EvidenceTests(unittest.TestCase):
         paths = {name for event in events for name in [event["image"], *event["signal_images"]]}
         self.assertEqual(len(paths), 6)
         self.assertEqual(paths, {file.name for file in self.output.iterdir()})
+
+    def test_inference_failure_preserves_review_material(self) -> None:
+        self.read.side_effect = RuntimeError("offline")
+        event = self.record()
+        self.assertEqual(event["status"], "inference_error")
+        self.assertEqual(event["error"], "offline")
+        self.assertTrue((self.output / event["image"]).is_file())
+        self.assertNotIn("signal", event)
