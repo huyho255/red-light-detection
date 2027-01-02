@@ -28,6 +28,20 @@ class OcclusionTest(unittest.TestCase):
         for i in range(4):
             self.assertEqual(self.step(i, visible=True, **kw), [])
 
+    def test_flow_without_occluders_skips_unused_full_mask_scan(self) -> None:
+        before = np.zeros((260, 260), dtype=np.uint8)
+        after = np.zeros_like(before)
+        texture = self.patch[:, :, 0]
+        before[100:170, 100:160] = texture
+        after[94:164, 100:160] = texture
+        bike = Track(7, "motorcycle", (100, 120, 160, 220), .8)
+        with patch("src.detection.occlusion.np.count_nonzero", wraps=np.count_nonzero) as scan:
+            recovered = follow(before, after, bike)
+        self.assertIsNotNone(recovered)
+        self.assertEqual(recovered.track_id, bike.track_id)
+        self.assertAlmostEqual(recovered.bbox[3], 214, delta=1)
+        scan.assert_not_called()
+
     def test_incomplete_optical_flow_estimates_are_not_tracks(self) -> None:
         gray = np.zeros((260, 260), dtype=np.uint8)
         points = np.arange(40, dtype=np.float32).reshape(20, 1, 2)

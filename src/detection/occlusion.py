@@ -15,9 +15,9 @@ def follow(image, gray, track, occluder_boxes=()):
         max(0, round(y - 0.28 * h)) : round(y + 0.48 * h),
         round(x + 0.2 * w) : round(r - 0.2 * w),
     ] = 255
-    base_mask = mask.copy()
-    base_pixels = int(np.count_nonzero(base_mask))
     if occluder_boxes:
+        base_mask = mask.copy()
+        base_pixels = int(np.count_nonzero(base_mask))
         h_img, w_img = mask.shape[:2]
         for ox, oy, or_, ob in occluder_boxes:
             y1 = max(0, round(oy + 0.08 * (ob - oy)))
