@@ -59,11 +59,10 @@ def _validate_context_payload(payload: object) -> tuple[str, str]:
         raise ValueError(
             f"parse_context: expected JSON object, got {type(payload).__name__}"
         )
-    keys = set(payload.keys())
-    if keys != RESPONSE_KEYS:
+    if payload.keys() != RESPONSE_KEYS:
         raise ValueError(
             f"parse_context: expected keys {sorted(RESPONSE_KEYS)}, "
-            f"got {sorted(keys)}"
+            f"got {sorted(payload)}"
         )
     context = payload["context"]
     if not isinstance(context, str) or context not in CONTEXT_VALUES:
