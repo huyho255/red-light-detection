@@ -59,3 +59,9 @@ class EvidenceTests(unittest.TestCase):
         path = self.output / self.record()["image"]
         np.testing.assert_array_equal(self.image, original)
         self.assertGreater(cv2.imread(str(path)).max(), 0)
+
+    def test_simultaneous_tracks_keep_separate_evidence(self) -> None:
+        events = [self.record(track) for track in (5, 9)]
+        paths = {name for event in events for name in [event["image"], *event["signal_images"]]}
+        self.assertEqual(len(paths), 6)
+        self.assertEqual(paths, {file.name for file in self.output.iterdir()})
